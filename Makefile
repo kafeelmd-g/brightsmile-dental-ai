@@ -90,10 +90,13 @@ demo-dentist:
 
 playground:
 	@echo "==============================================================================="
-	@echo "| Starting ADK Web playground on port $(PORT)..."
-	@echo "| Note: Live Gemini queries require LLM_PROVIDER=gemini and GEMINI_API_KEY."
+	@echo "| Starting BrightSmile Dental AI ADK Web Playground on port $(PORT)..."
+	@echo "|                                                                             |"
+	@echo "| Select the 'app' folder in the UI to interact with BrightSmile.             |"
+	@echo "| Try asking: I have cold sensitivity on my lower right molar, Thu morning?   |"
+	@echo "| Note: Live Gemini mode uses LLM_PROVIDER=gemini and GEMINI_API_KEY.         |"
 	@echo "==============================================================================="
-	uv run agent-cli adk web . --port $(PORT)
+	LLM_PROVIDER=$(PROVIDER) uv run agent-cli adk web . --port $(PORT) --reload_agents
 
 # ==============================================================================
 # Gemini Enterprise Deployment Preparation (Offline / Dry-Run)
