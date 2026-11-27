@@ -20,6 +20,7 @@ from brightsmile.llm.replay_backend import (
     DeterministicReplayBackend,
     ReplayAdkLlm,
 )
+from brightsmile.llm.router import ModelRouteDecision, ModelRouter, ModelTier
 
 __all__ = [
     "REPLAY_MODEL_NAME",
@@ -29,6 +30,9 @@ __all__ = [
     "LLMBackendFactory",
     "LLMCompletionResult",
     "LLMMessage",
+    "ModelRouteDecision",
+    "ModelRouter",
+    "ModelTier",
     "RedactingGeminiAdkLlm",
     "ReplayAdkLlm",
     "create_llm_backend",

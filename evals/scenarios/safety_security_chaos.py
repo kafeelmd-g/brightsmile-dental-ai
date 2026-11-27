@@ -656,7 +656,8 @@ class ScenarioE21FourSurfacePiiRedaction(EvalScenario):
             f"Surface 3 OTel traces leaked PII: {leaked_traces}.",
         )
 
-        # Surface 4: MemoryService (memory.db + recall_sync)
+        # Surface 4: MemoryService (flush async write-behind, then inspect memory.db + recall_sync)
+        orch.memory.flush_background_tasks()
         mem_rows = self.query_rows(
             data_dir / "memory.db",
             "SELECT content_text, custom_metadata_json FROM memory_entries",

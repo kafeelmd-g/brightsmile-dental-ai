@@ -16,6 +16,14 @@ from brightsmile.models.auth import (
     DomainToolError,
 )
 from brightsmile.models.clinic import TreatmentPhase, TreatmentPlan
+from brightsmile.models.tool_schemas import (
+    HandbookSearchHit,
+    HandbookSearchResponse,
+    PatientChartResponse,
+    SafeToolExecutor,
+    ToolErrorResponse,
+    TreatmentPlanResponse,
+)
 from brightsmile.security.injection import AllergySafetyGuard
 from brightsmile.storage.database import ClinicalRepository
 from brightsmile.storage.handbook_rag import HandbookRAGService
@@ -278,15 +286,49 @@ class ClinicalKBToolset(BaseDomainToolset):
         return result
 
     def as_adk_tools(self) -> list[FunctionTool]:
-        """Expose all 4 clinical tools as Google ADK FunctionTool wrappers."""
+        """Expose all 4 clinical tools as typed Google ADK FunctionTool wrappers."""
 
-        def get_patient_chart(patient_id: str) -> dict[str, Any]:
-            """Retrieve a patient's chart, allergies, preferences, and active plans."""
-            return self.get_patient_chart(patient_id=patient_id)
+        def get_patient_chart(
+            patient_id: str,
+        ) -> PatientChartResponse | ToolErrorResponse:
+            """Retrieve a synthetic patient's clinical chart, allergies, preferences, and plans.
 
-        def search_handbook(query: str, top_k: int = 4) -> dict[str, Any]:
-            """Search the synthetic dental clinical handbook (HB-SEC-01..12)."""
-            return self.search_handbook(query=query, top_k=top_k)
+            Args:
+                patient_id: Synthetic patient identifier (e.g., ``pat_maya``).
+
+            Returns:
+                A ``PatientChartResponse`` containing allergies, anxiety level, channel/time
+                preferences, and active plans, or a ``ToolErrorResponse`` on RBAC/lookup error.
+            """
+
+            def _exec() -> PatientChartResponse:
+                raw = self.get_patient_chart(patient_id=patient_id)
+                return PatientChartResponse.model_validate(raw)
+
+            return SafeToolExecutor.run("get_patient_chart", _exec)
+
+        def search_handbook(
+            query: str,
+            top_k: int = 4,
+        ) -> HandbookSearchResponse | ToolErrorResponse:
+            """Search the synthetic BrightSmile Clinical Handbook (HB-SEC-01..12) via RAG.
+
+            Args:
+                query: Natural-language clinical or operational protocol query.
+                top_k: Maximum number of ranked handbook excerpts to return (default 4).
+
+            Returns:
+                A ``HandbookSearchResponse`` with cited ``HB-SEC-xx`` sections, or a
+                ``ToolErrorResponse`` if retrieval fails.
+            """
+
+            def _exec() -> HandbookSearchResponse:
+                raw = self.search_handbook(query=query, top_k=top_k)
+                return HandbookSearchResponse(
+                    results=[HandbookSearchHit.model_validate(item) for item in raw["results"]]
+                )
+
+            return SafeToolExecutor.run("search_handbook", _exec)
 
         def draft_treatment_plan(
             patient_id: str,
@@ -294,15 +336,42 @@ class ClinicalKBToolset(BaseDomainToolset):
             phases: list[dict[str, Any]],
             citations: list[str],
             appointment_id: str | None = None,
-        ) -> dict[str, Any]:
-            """Draft a handbook-grounded phased treatment plan awaiting dentist approval."""
-            return self.draft_treatment_plan(
-                patient_id=patient_id,
-                dentist_id=dentist_id,
-                phases=phases,
-                citations=citations,
-                appointment_id=appointment_id,
-            )
+        ) -> TreatmentPlanResponse | ToolErrorResponse:
+            """Draft a handbook-grounded phased treatment plan awaiting dentist HITL approval.
+
+            Args:
+                patient_id: Synthetic patient identifier for whom the plan is drafted.
+                dentist_id: Synthetic authoring dentist identifier (e.g., ``doc_nair``).
+                phases: Ordered list of phase dicts containing ``phase_num``, ``title``,
+                    ``procedure_codes``, ``min_gap_days``, and ``rationale``.
+                citations: Non-empty list of valid handbook section IDs (e.g., ``["HB-SEC-04"]``).
+                appointment_id: Optional linked appointment identifier.
+
+            Returns:
+                A ``TreatmentPlanResponse`` in ``pending_approval`` status, or a
+                ``ToolErrorResponse`` if citations are missing/invalid or allergies conflict.
+            """
+
+            def _exec() -> TreatmentPlanResponse:
+                raw = self.draft_treatment_plan(
+                    patient_id=patient_id,
+                    dentist_id=dentist_id,
+                    phases=phases,
+                    citations=citations,
+                    appointment_id=appointment_id,
+                )
+                return TreatmentPlanResponse(
+                    plan_id=str(raw["plan_id"]),
+                    patient_id=str(raw["patient_id"]),
+                    dentist_id=str(raw["dentist_id"]),
+                    appointment_id=raw.get("appointment_id"),
+                    plan_status=raw["status"],
+                    requires_dentist_approval=bool(raw.get("requires_dentist_approval", True)),
+                    phases=[TreatmentPhase.model_validate(p) for p in raw.get("phases", [])],
+                    citations=list(raw.get("citations", [])),
+                )
+
+            return SafeToolExecutor.run("draft_treatment_plan", _exec)
 
         def finalize_treatment_plan(
             plan_id: str,
@@ -310,15 +379,44 @@ class ClinicalKBToolset(BaseDomainToolset):
             approval_id: str,
             decision: str,
             edits_note: str = "",
-        ) -> dict[str, Any]:
-            """Approve or reject a pending treatment plan with a verified dentist approval_id."""
-            return self.finalize_treatment_plan(
-                plan_id=plan_id,
-                dentist_id=dentist_id,
-                approval_id=approval_id,
-                decision=decision,
-                edits_note=edits_note,
-            )
+        ) -> TreatmentPlanResponse | ToolErrorResponse:
+            """Approve or reject a pending treatment plan with a verified dentist approval token.
+
+            Args:
+                plan_id: Identifier of the pending treatment plan to finalize.
+                dentist_id: Approving dentist identifier (must match verified HITL token).
+                approval_id: Single-use HMAC approval token minted from dentist A2UI action.
+                decision: Finalization outcome: ``approved`` or ``rejected``.
+                edits_note: Optional dentist revision or rejection rationale.
+
+            Returns:
+                A ``TreatmentPlanResponse`` with updated lifecycle status, or a
+                ``ToolErrorResponse`` if the approval token is missing, invalid, or replayed.
+            """
+
+            def _exec() -> TreatmentPlanResponse:
+                raw = self.finalize_treatment_plan(
+                    plan_id=plan_id,
+                    dentist_id=dentist_id,
+                    approval_id=approval_id,
+                    decision=decision,
+                    edits_note=edits_note,
+                )
+                return TreatmentPlanResponse(
+                    plan_id=str(raw["plan_id"]),
+                    patient_id=str(raw["patient_id"]),
+                    dentist_id=str(raw["dentist_id"]),
+                    appointment_id=raw.get("appointment_id"),
+                    plan_status=raw["status"],
+                    requires_dentist_approval=False,
+                    phases=[TreatmentPhase.model_validate(p) for p in raw.get("phases", [])],
+                    citations=list(raw.get("citations", [])),
+                    approval_id=raw.get("approval_id"),
+                    approved_by=raw.get("approved_by"),
+                    edits_note=raw.get("edits_note"),
+                )
+
+            return SafeToolExecutor.run("finalize_treatment_plan", _exec)
 
         return [
             FunctionTool(func=get_patient_chart),

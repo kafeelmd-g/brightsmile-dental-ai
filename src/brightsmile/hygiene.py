@@ -287,6 +287,9 @@ class SyntheticHygieneScanner:
         if len(rel_parts) >= 2 and rel_parts[0] == "data" and rel_parts[1] == "runtime":
             return True
 
+        if path.name in {".env", ".env.local"}:
+            return True
+
         return path.suffix.lower() in self._ignore_suffixes
 
     def _is_test_or_eval_path(self, rel_path: str) -> bool:

@@ -401,7 +401,8 @@ def test_f22_gemini_backend_raises_clear_error_without_api_key(
 ) -> None:
     """F22-3: GeminiLLMBackend fails fast when GEMINI_API_KEY is absent."""
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("GOOGLE_API_KEY", "")
     llm_mod = importlib.import_module("brightsmile.llm")
     Settings = importlib.import_module("brightsmile.config").Settings
     with pytest.raises((ValueError, RuntimeError, KeyError)):

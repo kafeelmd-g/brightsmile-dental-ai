@@ -167,6 +167,24 @@ class BaseSpecialistAgent(ABC):
                 },
             ) as span:
                 try:
+                    intent_rationale = (
+                        f"Specialist '{self.agent_id}' executing domain tool "
+                        f"'{tool_name}' (attempt {attempt})."
+                    )
+                    self.logger.log_intended_action(
+                        agent_id=self.agent_id,
+                        action=f"invoke_tool:{tool_name}",
+                        tool_name=tool_name,
+                        rationale=intent_rationale,
+                        params=scrubbed_args,
+                    )
+                    self.tracer.record_intended_action(
+                        span,
+                        agent_id=self.agent_id,
+                        action=f"invoke_tool:{tool_name}",
+                        tool_name=tool_name,
+                        rationale=intent_rationale,
+                    )
                     result = fn(**kwargs)
                     tool_calls.append(
                         {

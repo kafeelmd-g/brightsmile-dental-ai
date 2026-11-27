@@ -60,10 +60,10 @@ install:
 # ==============================================================================
 
 test:
-	LLM_PROVIDER=replay_stub uv run agent-cli test
+	env -u GEMINI_API_KEY -u GOOGLE_API_KEY LLM_PROVIDER=replay_stub uv run agent-cli test
 
 test-e2e:
-	LLM_PROVIDER=replay_stub uv run pytest tests/e2e
+	env -u GEMINI_API_KEY -u GOOGLE_API_KEY LLM_PROVIDER=replay_stub uv run pytest tests/e2e
 
 test-all: test test-e2e
 
@@ -71,7 +71,7 @@ eval:
 	@echo "==============================================================================="
 	@echo "| Running BrightSmile Total Trajectory Evaluations ($(SCENARIO), $(EVAL_PROVIDER))"
 	@echo "==============================================================================="
-	LLM_PROVIDER=$(EVAL_PROVIDER) uv run agent-cli eval --scenario $(SCENARIO) --provider $(EVAL_PROVIDER)
+	env -u GEMINI_API_KEY -u GOOGLE_API_KEY LLM_PROVIDER=$(EVAL_PROVIDER) uv run agent-cli eval --scenario $(SCENARIO) --provider $(EVAL_PROVIDER)
 
 # ==============================================================================
 # Code Quality & Synthetic Hygiene

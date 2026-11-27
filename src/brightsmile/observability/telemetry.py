@@ -312,6 +312,37 @@ class TelemetryTracer:
                 span.set_status(Status(StatusCode.ERROR, scrubbed_msg))
                 raise
 
+    def record_intended_action(
+        self,
+        span: trace.Span,
+        *,
+        agent_id: str,
+        action: str,
+        rationale: str = "",
+        target_agent: str | None = None,
+        tool_name: str | None = None,
+        model_tier: str | None = None,
+        selected_model: str | None = None,
+    ) -> None:
+        """Record a PII-scrubbed pre-execution ``agent.action.intended`` event on ``span``."""
+        raw_attrs: dict[str, Any] = {
+            "agent_id": agent_id,
+            "intended_action": action,
+            "rationale": rationale,
+        }
+        if target_agent is not None:
+            raw_attrs["target_agent"] = target_agent
+        if tool_name is not None:
+            raw_attrs["tool_name"] = tool_name
+        if model_tier is not None:
+            raw_attrs["model_tier"] = model_tier
+        if selected_model is not None:
+            raw_attrs["selected_model"] = selected_model
+        span.add_event(
+            "agent.action.intended",
+            attributes=_scrub_attributes(raw_attrs, self._pii),
+        )
+
     @staticmethod
     def current_trace_context() -> tuple[str | None, str | None]:
         """Return (trace_id_hex, span_id_hex) for the currently active span, if valid."""

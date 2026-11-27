@@ -23,6 +23,14 @@ from brightsmile.models.clinic import (
     QuoteSnapshot,
     QuoteTotals,
 )
+from brightsmile.models.tool_schemas import (
+    InsurancePolicyResponse,
+    ProcedureCatalogResponse,
+    QuoteCalculationResponse,
+    QuoteSnapshotResponse,
+    SafeToolExecutor,
+    ToolErrorResponse,
+)
 from brightsmile.storage.database import BillingRepository
 from brightsmile.tools.chaos import (
     AuthorizeHook,
@@ -400,29 +408,87 @@ class BillingToolset(BaseDomainToolset):
         return items, exceeds_annual_max
 
     def as_adk_tools(self) -> list[FunctionTool]:
-        """Expose all 4 billing tools as Google ADK FunctionTool wrappers."""
+        """Expose all 4 billing tools as typed Google ADK FunctionTool wrappers."""
 
-        def get_procedure_catalog(procedure_codes: list[str] | None = None) -> dict[str, Any]:
-            """Retrieve synthetic BS-xxx procedure fees, durations, and equipment requirements."""
-            return self.get_procedure_catalog(procedure_codes=procedure_codes)
+        def get_procedure_catalog(
+            procedure_codes: list[str] | None = None,
+        ) -> ProcedureCatalogResponse | ToolErrorResponse:
+            """Retrieve synthetic BS-xxx procedure fees, durations, and equipment requirements.
 
-        def get_insurance_policy(patient_id: str) -> dict[str, Any]:
-            """Retrieve a patient's synthetic insurance policy and remaining benefit balances."""
-            return self.get_insurance_policy(patient_id=patient_id)
+            Args:
+                procedure_codes: Optional list of synthetic procedure codes (e.g., ``["BS-110"]``);
+                    omit or pass ``None`` to retrieve the full catalog.
+
+            Returns:
+                A ``ProcedureCatalogResponse`` with matching procedures, or a
+                ``ToolErrorResponse`` if any requested code is invalid.
+            """
+
+            def _exec() -> ProcedureCatalogResponse:
+                raw = self.get_procedure_catalog(procedure_codes=procedure_codes)
+                return ProcedureCatalogResponse(
+                    items=[ProcedureCode.model_validate(item) for item in raw["items"]]
+                )
+
+            return SafeToolExecutor.run("get_procedure_catalog", _exec)
+
+        def get_insurance_policy(
+            patient_id: str,
+        ) -> InsurancePolicyResponse | ToolErrorResponse:
+            """Retrieve a patient's synthetic insurance policy and remaining annual balances.
+
+            Args:
+                patient_id: Synthetic patient identifier (e.g., ``pat_maya``).
+
+            Returns:
+                An ``InsurancePolicyResponse`` with deductible and annual max balances in cents,
+                or a ``ToolErrorResponse`` if unauthorized or policy not found.
+            """
+
+            def _exec() -> InsurancePolicyResponse:
+                raw = self.get_insurance_policy(patient_id=patient_id)
+                return InsurancePolicyResponse(
+                    policy=InsurancePolicy.model_validate(raw),
+                    deductible_remaining_cents=int(raw["deductible_remaining_cents"]),
+                    annual_max_remaining_cents=int(raw["annual_max_remaining_cents"]),
+                )
+
+            return SafeToolExecutor.run("get_insurance_policy", _exec)
 
         def calculate_quote(
             patient_id: str,
             procedure_codes: list[str],
             mode: str = "insurance",
             self_pay_discount_pct: int = 10,
-        ) -> dict[str, Any]:
-            """Calculate exact-cent dental quote under insurance, self_pay, or split_benefit_year."""
-            return self.calculate_quote(
-                patient_id=patient_id,
-                procedure_codes=procedure_codes,
-                mode=mode,  # type: ignore[arg-type]
-                self_pay_discount_pct=self_pay_discount_pct,
-            )
+        ) -> QuoteCalculationResponse | ToolErrorResponse:
+            """Compute a deterministic exact-cent dental quote under the chosen billing mode.
+
+            Args:
+                patient_id: Synthetic patient identifier.
+                procedure_codes: Non-empty list of synthetic ``BS-xxx`` procedure codes.
+                mode: Billing mode: ``insurance``, ``self_pay``, or ``split_benefit_year``.
+                self_pay_discount_pct: Self-pay discount percentage (policy range 0..15%).
+
+            Returns:
+                A ``QuoteCalculationResponse`` with itemized cents and totals, or a
+                ``ToolErrorResponse`` on policy violation, timeout, or unknown procedure code.
+            """
+
+            def _exec() -> QuoteCalculationResponse:
+                raw = self.calculate_quote(
+                    patient_id=patient_id,
+                    procedure_codes=procedure_codes,
+                    mode=mode,  # type: ignore[arg-type]
+                    self_pay_discount_pct=self_pay_discount_pct,
+                )
+                return QuoteCalculationResponse(
+                    patient_id=patient_id,
+                    mode=raw["mode"],
+                    line_items=[QuoteLineItem.model_validate(i) for i in raw["line_items"]],
+                    totals=QuoteTotals.model_validate(raw["totals"]),
+                )
+
+            return SafeToolExecutor.run("calculate_quote", _exec)
 
         def save_quote_snapshot(
             patient_id: str,
@@ -430,15 +496,32 @@ class BillingToolset(BaseDomainToolset):
             mode: str = "insurance",
             plan_id: str | None = None,
             self_pay_discount_pct: int = 10,
-        ) -> dict[str, Any]:
-            """Calculate and persist an immutable quote snapshot in billing.db."""
-            return self.save_quote_snapshot(
-                patient_id=patient_id,
-                procedure_codes=procedure_codes,
-                mode=mode,  # type: ignore[arg-type]
-                plan_id=plan_id,
-                self_pay_discount_pct=self_pay_discount_pct,
-            )
+        ) -> QuoteSnapshotResponse | ToolErrorResponse:
+            """Calculate and persist an immutable exact-cent quote snapshot in ``billing.db``.
+
+            Args:
+                patient_id: Synthetic patient identifier.
+                procedure_codes: Non-empty list of synthetic ``BS-xxx`` procedure codes.
+                mode: Billing mode: ``insurance``, ``self_pay``, or ``split_benefit_year``.
+                plan_id: Optional linked treatment plan identifier.
+                self_pay_discount_pct: Self-pay discount percentage (policy range 0..15%).
+
+            Returns:
+                A ``QuoteSnapshotResponse`` containing the persisted ``quote_id`` and totals,
+                or a ``ToolErrorResponse`` on validation, policy, or service error.
+            """
+
+            def _exec() -> QuoteSnapshotResponse:
+                raw = self.save_quote_snapshot(
+                    patient_id=patient_id,
+                    procedure_codes=procedure_codes,
+                    mode=mode,  # type: ignore[arg-type]
+                    plan_id=plan_id,
+                    self_pay_discount_pct=self_pay_discount_pct,
+                )
+                return QuoteSnapshotResponse.model_validate(raw)
+
+            return SafeToolExecutor.run("save_quote_snapshot", _exec)
 
         return [
             FunctionTool(func=get_procedure_catalog),

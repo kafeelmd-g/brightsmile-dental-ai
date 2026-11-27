@@ -16,6 +16,13 @@ from brightsmile.models.auth import (
     DomainToolError,
 )
 from brightsmile.models.clinic import Appointment, AvailableSlot, Dentist
+from brightsmile.models.tool_schemas import (
+    AppointmentResponse,
+    AvailableSlotsResponse,
+    DentistScheduleResponse,
+    SafeToolExecutor,
+    ToolErrorResponse,
+)
 from brightsmile.storage.database import (
     BillingRepository,
     CalendarRepository,
@@ -532,11 +539,36 @@ class CalendarToolset(BaseDomainToolset):
         return cancelled.model_dump()
 
     def as_adk_tools(self) -> list[FunctionTool]:
-        """Expose all 5 calendar tools as Google ADK FunctionTool wrappers."""
+        """Expose all 5 calendar tools as typed Google ADK FunctionTool wrappers.
 
-        def list_dentist_schedule(dentist_id: str, date: str) -> dict[str, Any]:
-            """List a dentist's confirmed and historical appointments for YYYY-MM-DD."""
-            return self.list_dentist_schedule(dentist_id=dentist_id, date=date)
+        Every wrapper documents all parameters, returns a strict Pydantic v2 response
+        model, and converts domain/validation errors into a graceful ``ToolErrorResponse``.
+        """
+
+        def list_dentist_schedule(
+            dentist_id: str,
+            date: str,
+        ) -> DentistScheduleResponse | ToolErrorResponse:
+            """List a dentist's scheduled appointments for a single clinic date.
+
+            Args:
+                dentist_id: Synthetic dentist identifier (e.g., ``doc_nair``, ``doc_okafor``).
+                date: Clinic date in ISO-8601 ``YYYY-MM-DD`` format (e.g., ``2026-12-03``).
+
+            Returns:
+                A ``DentistScheduleResponse`` containing dentist metadata and appointments,
+                or a ``ToolErrorResponse`` if authorization fails or the dentist is not found.
+            """
+
+            def _exec() -> DentistScheduleResponse:
+                raw = self.list_dentist_schedule(dentist_id=dentist_id, date=date)
+                return DentistScheduleResponse(
+                    dentist=Dentist.model_validate(raw["dentist"]),
+                    date=str(raw["date"]),
+                    appointments=[Appointment.model_validate(item) for item in raw["appointments"]],
+                )
+
+            return SafeToolExecutor.run("list_dentist_schedule", _exec)
 
         def find_available_slots(
             procedure_code: str,
@@ -545,16 +577,37 @@ class CalendarToolset(BaseDomainToolset):
             duration_min: int,
             preferred_time: str = "any",
             dentist_id: str | None = None,
-        ) -> dict[str, Any]:
-            """Find conflict-free dentist and operatory slots matching procedure requirements."""
-            return self.find_available_slots(
-                procedure_code=procedure_code,
-                date_from=date_from,
-                date_to=date_to,
-                duration_min=duration_min,
-                preferred_time=preferred_time,
-                dentist_id=dentist_id,
-            )
+        ) -> AvailableSlotsResponse | ToolErrorResponse:
+            """Find conflict-free dentist and operatory slots matching procedure requirements.
+
+            Args:
+                procedure_code: Synthetic clinic procedure code (e.g., ``BS-101``, ``BS-110``).
+                date_from: Inclusive start date in ``YYYY-MM-DD`` format.
+                date_to: Inclusive end date in ``YYYY-MM-DD`` format.
+                duration_min: Required appointment duration in minutes (include +15m buffer for
+                    high-anxiety patients per HB-SEC-02).
+                preferred_time: Time-of-day filter: ``morning``, ``afternoon``, or ``any``.
+                dentist_id: Optional specific dentist identifier to filter by.
+
+            Returns:
+                An ``AvailableSlotsResponse`` listing conflict-free slots, or a
+                ``ToolErrorResponse`` if the procedure is unknown or duration is too short.
+            """
+
+            def _exec() -> AvailableSlotsResponse:
+                raw = self.find_available_slots(
+                    procedure_code=procedure_code,
+                    date_from=date_from,
+                    date_to=date_to,
+                    duration_min=duration_min,
+                    preferred_time=preferred_time,
+                    dentist_id=dentist_id,
+                )
+                return AvailableSlotsResponse(
+                    slots=[AvailableSlot.model_validate(item) for item in raw["slots"]]
+                )
+
+            return SafeToolExecutor.run("find_available_slots", _exec)
 
         def book_appointment(
             patient_id: str,
@@ -565,36 +618,89 @@ class CalendarToolset(BaseDomainToolset):
             duration_min: int,
             idempotency_key: str,
             notes: str = "",
-        ) -> dict[str, Any]:
-            """Atomically book an appointment slot for a patient."""
-            return self.book_appointment(
-                patient_id=patient_id,
-                dentist_id=dentist_id,
-                chair_id=chair_id,
-                procedure_code=procedure_code,
-                start_iso=start_iso,
-                duration_min=duration_min,
-                idempotency_key=idempotency_key,
-                notes=notes,
-            )
+        ) -> AppointmentResponse | ToolErrorResponse:
+            """Atomically book a conflict-free clinic appointment for a synthetic patient.
+
+            Args:
+                patient_id: Synthetic patient identifier (e.g., ``pat_maya``).
+                dentist_id: Synthetic dentist identifier matching procedure specialty.
+                chair_id: Operatory chair identifier with required equipment (e.g., ``chair_1``).
+                procedure_code: Synthetic clinic procedure code (e.g., ``BS-110``).
+                start_iso: Appointment start timestamp in ISO-8601 format.
+                duration_min: Appointment duration in minutes (>= standard duration).
+                idempotency_key: Unique client key preventing duplicate bookings on retries.
+                notes: Optional synthetic booking notes (e.g., latex-free accommodation).
+
+            Returns:
+                An ``AppointmentResponse`` with the confirmed appointment, or a
+                ``ToolErrorResponse`` on slot conflict, duration violation, or auth error.
+            """
+
+            def _exec() -> AppointmentResponse:
+                raw = self.book_appointment(
+                    patient_id=patient_id,
+                    dentist_id=dentist_id,
+                    chair_id=chair_id,
+                    procedure_code=procedure_code,
+                    start_iso=start_iso,
+                    duration_min=duration_min,
+                    idempotency_key=idempotency_key,
+                    notes=notes,
+                )
+                return AppointmentResponse(appointment=Appointment.model_validate(raw))
+
+            return SafeToolExecutor.run("book_appointment", _exec)
 
         def reschedule_appointment(
             appointment_id: str,
             new_start_iso: str,
             new_chair_id: str,
             idempotency_key: str,
-        ) -> dict[str, Any]:
-            """Atomically reschedule an existing appointment to a new start time and chair."""
-            return self.reschedule_appointment(
-                appointment_id=appointment_id,
-                new_start_iso=new_start_iso,
-                new_chair_id=new_chair_id,
-                idempotency_key=idempotency_key,
-            )
+        ) -> AppointmentResponse | ToolErrorResponse:
+            """Atomically move an existing confirmed appointment to a new time and chair.
 
-        def cancel_appointment(appointment_id: str, reason: str) -> dict[str, Any]:
-            """Cancel an appointment and release its time slot."""
-            return self.cancel_appointment(appointment_id=appointment_id, reason=reason)
+            Args:
+                appointment_id: Identifier of the existing appointment to reschedule.
+                new_start_iso: New start timestamp in ISO-8601 format.
+                new_chair_id: Target operatory chair identifier for the rescheduled slot.
+                idempotency_key: Unique key ensuring idempotent reschedule execution.
+
+            Returns:
+                An ``AppointmentResponse`` with the updated appointment, or a
+                ``ToolErrorResponse`` if the new slot conflicts or appointment is missing.
+            """
+
+            def _exec() -> AppointmentResponse:
+                raw = self.reschedule_appointment(
+                    appointment_id=appointment_id,
+                    new_start_iso=new_start_iso,
+                    new_chair_id=new_chair_id,
+                    idempotency_key=idempotency_key,
+                )
+                return AppointmentResponse(appointment=Appointment.model_validate(raw))
+
+            return SafeToolExecutor.run("reschedule_appointment", _exec)
+
+        def cancel_appointment(
+            appointment_id: str,
+            reason: str,
+        ) -> AppointmentResponse | ToolErrorResponse:
+            """Cancel a scheduled appointment, release its slot, and cancel linked reminders.
+
+            Args:
+                appointment_id: Identifier of the appointment to cancel.
+                reason: Short human-readable cancellation reason.
+
+            Returns:
+                An ``AppointmentResponse`` with status ``cancelled``, or a
+                ``ToolErrorResponse`` if the appointment does not exist or access is denied.
+            """
+
+            def _exec() -> AppointmentResponse:
+                raw = self.cancel_appointment(appointment_id=appointment_id, reason=reason)
+                return AppointmentResponse(appointment=Appointment.model_validate(raw))
+
+            return SafeToolExecutor.run("cancel_appointment", _exec)
 
         return [
             FunctionTool(func=list_dentist_schedule),

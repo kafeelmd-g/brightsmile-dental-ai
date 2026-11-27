@@ -161,6 +161,46 @@ class StructuredLogger:
         """Emit an INFO structured log record."""
         return self.log("INFO", event, **kwargs)
 
+    def log_intended_action(
+        self,
+        *,
+        agent_id: str,
+        action: str,
+        rationale: str = "",
+        target_agent: str | None = None,
+        tool_name: str | None = None,
+        params: Mapping[str, Any] | None = None,
+        model_tier: str | None = None,
+        selected_model: str | None = None,
+        session_id: str | None = None,
+        actor_id: str | None = None,
+        role: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Explicitly log an agent's intended action and rationale BEFORE execution."""
+        details: dict[str, Any] = {
+            "intended_action": action,
+            "rationale": rationale,
+        }
+        if target_agent is not None:
+            details["target_agent"] = target_agent
+        if tool_name is not None:
+            details["tool_name"] = tool_name
+        if params is not None:
+            details["params"] = dict(params)
+        if model_tier is not None:
+            details["model_tier"] = model_tier
+        if selected_model is not None:
+            details["selected_model"] = selected_model
+        return self.log(
+            "INFO",
+            "agent_action_intended",
+            session_id=session_id,
+            agent_id=agent_id,
+            actor_id=actor_id,
+            role=role,
+            details=details,
+        )
+
     def warning(self, event: str, **kwargs: Any) -> dict[str, Any] | None:
         """Emit a WARNING structured log record."""
         return self.log("WARNING", event, **kwargs)

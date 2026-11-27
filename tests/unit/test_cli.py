@@ -86,8 +86,10 @@ def test_cli_run_dentist_huddle_keyless_json() -> None:
     assert len(payload["a2ui_frames"]) > 0
 
 
-def test_cli_run_gemini_without_api_key_fails_cleanly() -> None:
+def test_cli_run_gemini_without_api_key_fails_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
     """Requesting ``--provider gemini`` without GEMINI_API_KEY exits non-zero with guidance."""
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("GOOGLE_API_KEY", "")
     result = runner.invoke(
         app,
         [

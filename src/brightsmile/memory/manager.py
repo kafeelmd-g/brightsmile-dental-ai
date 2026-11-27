@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import threading
 import uuid
 from collections.abc import Mapping, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -285,6 +288,13 @@ class BrightSmileMemoryManager:
         self._pii = pii_redactor or PIIRedactor()
         self._vertex_config = vertex_config
         self._in_memory_count = 0
+        self._bg_lock = threading.Lock()
+        self._bg_executor = ThreadPoolExecutor(
+            max_workers=2,
+            thread_name_prefix="brightsmile-memory-bg",
+        )
+        self._pending_futures: list[Future[MemoryRecord]] = []
+        self._pending_async_tasks: set[asyncio.Task[MemoryRecord]] = set()
 
     def store_memory(
         self,
@@ -453,7 +463,8 @@ class BrightSmileMemoryManager:
         user_id: str,
         query: str,
     ) -> list[MemoryRecord]:
-        """Search cross-session memories for user_id after scrubbing query for PII."""
+        """Search cross-session memories for user_id after flushing pending background writes."""
+        await self.flush_background_tasks_async()
         scrubbed_query = self._pii.redact_text(query)
         response = await self._service.search_memory(
             app_name=self._app_name,
@@ -585,7 +596,82 @@ class BrightSmileMemoryManager:
             "stored_records_count": stored_count,
         }
 
+    def schedule_background_memory(
+        self,
+        *,
+        user_id: str,
+        text: str,
+        session_id: str,
+        category: str = "patient_preference",
+        metadata: Mapping[str, Any] | None = None,
+        author: str = "brightsmile_memory",
+    ) -> asyncio.Task[MemoryRecord] | Future[MemoryRecord]:
+        """Persist memory asynchronously in the background without blocking the active turn.
+
+        Uses ``asyncio.create_task`` when invoked inside a running event loop, or dispatches
+        onto a bounded background ``ThreadPoolExecutor`` when called from synchronous code.
+        """
+        coro = self.add_memory(
+            user_id=user_id,
+            text=text,
+            session_id=session_id,
+            category=category,
+            metadata=metadata,
+            author=author,
+        )
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            coro.close()
+            future = self._bg_executor.submit(
+                self.add_memory_sync,
+                user_id=user_id,
+                text=text,
+                session_id=session_id,
+                category=category,
+                metadata=metadata,
+                author=author,
+            )
+            with self._bg_lock:
+                self._pending_futures = [f for f in self._pending_futures if not f.done()]
+                self._pending_futures.append(future)
+            return future
+
+        task = loop.create_task(coro)
+        with self._bg_lock:
+            self._pending_async_tasks.add(task)
+        task.add_done_callback(self._discard_async_task)
+        return task
+
+    def _discard_async_task(self, task: asyncio.Task[MemoryRecord]) -> None:
+        with self._bg_lock:
+            self._pending_async_tasks.discard(task)
+
+    def flush_background_tasks(self, timeout: float = 5.0) -> int:
+        """Wait for any queued thread-pool background memory writes to finish."""
+        with self._bg_lock:
+            futures = list(self._pending_futures)
+            self._pending_futures.clear()
+        completed = 0
+        for future in futures:
+            future.result(timeout=timeout)
+            completed += 1
+        return completed
+
+    async def flush_background_tasks_async(self) -> int:
+        """Await all pending asyncio and thread-pool background memory writes."""
+        with self._bg_lock:
+            tasks = list(self._pending_async_tasks)
+        if tasks:
+            await asyncio.gather(*tasks)
+        thread_completed = self.flush_background_tasks()
+        return len(tasks) + thread_completed
+
     def close(self) -> None:
-        """Release any underlying storage resources."""
-        if isinstance(self._service, SQLiteMemoryService):
-            self._service.close()
+        """Flush pending background memory writes and release storage resources."""
+        try:
+            self.flush_background_tasks(timeout=5.0)
+        finally:
+            self._bg_executor.shutdown(wait=True)
+            if isinstance(self._service, SQLiteMemoryService):
+                self._service.close()

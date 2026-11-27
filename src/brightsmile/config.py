@@ -35,6 +35,14 @@ class Settings(BaseSettings):
         default="gemini-2.5-flash",
         alias="GEMINI_MODEL",
     )
+    gemini_fast_model: str = Field(
+        default="gemini-2.5-flash-lite",
+        alias="GEMINI_FAST_MODEL",
+    )
+    gemini_reasoning_model: str = Field(
+        default="gemini-2.5-pro",
+        alias="GEMINI_REASONING_MODEL",
+    )
     google_genai_use_vertexai: bool = Field(
         default=False,
         alias="GOOGLE_GENAI_USE_VERTEXAI",

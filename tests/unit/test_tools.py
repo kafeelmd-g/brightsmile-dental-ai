@@ -538,13 +538,15 @@ class TestMessagingToolset:
             plan_id="pl_123",
             approval_id="appr_hmac_valid",
         )
-        assert scheduled["status"] == "scheduled"
+        assert scheduled.status == "ok"
+        assert scheduled.message.status == "scheduled"
 
         dispatched = adk_by_name["dispatch_approved_message"].func(
-            message_id=scheduled["message_id"],
+            message_id=scheduled.message.message_id,
             approval_id="appr_hmac_valid",
         )
-        assert dispatched["status"] == "sent"
+        assert dispatched.status == "ok"
+        assert dispatched.message.status == "sent"
         assert observed == [
             ("appr_hmac_valid", "pl_123", "doc_nair"),
             ("appr_hmac_valid", "pl_123", "doc_nair"),

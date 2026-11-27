@@ -22,7 +22,7 @@ from brightsmile.agents.followup_care_agent import FollowupCareAgent
 from brightsmile.agents.insurance_quote_agent import InsuranceQuoteAgent
 from brightsmile.agents.scheduling_agent import SchedulingAgent
 from brightsmile.config import Settings
-from brightsmile.llm import LLMBackend, LLMBackendFactory
+from brightsmile.llm import LLMBackend, LLMBackendFactory, ModelRouter
 from brightsmile.memory import BrightSmileMemoryManager
 from brightsmile.models.a2a import A2ATaskRequest, A2ATaskResponse, AgentCard
 from brightsmile.models.a2ui import A2UIAction, A2UIFrame
@@ -109,6 +109,7 @@ class ClinicConciergeOrchestrator:
             pii_redactor=self.security.pii,
             prompt_guard=self.security.injection,
         )
+        self.model_router = ModelRouter(resolved)
         self.memory = memory or BrightSmileMemoryManager.from_settings(
             resolved,
             pii_redactor=self.security.pii,
@@ -241,26 +242,31 @@ class ClinicConciergeOrchestrator:
         )
 
     def _build_morning_huddle_fanout(self) -> ParallelAgent:
-        adk_model = self.llm_backend.as_adk_llm()
         return ParallelAgent(
             name="morning_huddle_fanout",
             description="Parallel fan-out fetching dentist roster, patient charts, and insurance.",
             sub_agents=[
                 LlmAgent(
                     name="huddle_schedule_fetcher",
-                    model=adk_model,
+                    model=self.model_router.resolve_adk_model(
+                        "huddle_schedule_fetch", self.llm_backend
+                    ),
                     instruction="Fetch dentist daily appointment schedule.",
                     tools=list(self.calendar_toolset.as_adk_tools()),
                 ),
                 LlmAgent(
                     name="huddle_chart_fetcher",
-                    model=adk_model,
+                    model=self.model_router.resolve_adk_model(
+                        "huddle_chart_fetch", self.llm_backend
+                    ),
                     instruction="Fetch patient charts and safety flags.",
                     tools=list(self.clinical_toolset.as_adk_tools()),
                 ),
                 LlmAgent(
                     name="huddle_policy_fetcher",
-                    model=adk_model,
+                    model=self.model_router.resolve_adk_model(
+                        "huddle_policy_fetch", self.llm_backend
+                    ),
                     instruction="Fetch patient insurance benefits and remaining annual max.",
                     tools=list(self.billing_toolset.as_adk_tools()),
                 ),
@@ -268,7 +274,6 @@ class ClinicConciergeOrchestrator:
         )
 
     def _build_quote_optimizer_loop(self) -> LoopAgent:
-        adk_model = self.llm_backend.as_adk_llm()
         return LoopAgent(
             name="quote_optimizer_loop",
             description="Bounded quote optimization loop (max 3 iterations) for HB-SEC-08.",
@@ -276,7 +281,9 @@ class ClinicConciergeOrchestrator:
             sub_agents=[
                 LlmAgent(
                     name="quote_benefit_evaluator",
-                    model=adk_model,
+                    model=self.model_router.resolve_adk_model(
+                        "quote_optimization", self.llm_backend
+                    ),
                     instruction=(
                         "Evaluate insurance quote and pivot to split_benefit_year if annual "
                         "benefit max is exceeded (HB-SEC-08)."
@@ -287,21 +294,24 @@ class ClinicConciergeOrchestrator:
         )
 
     def _build_post_booking_pipeline(self) -> SequentialAgent:
-        adk_model = self.llm_backend.as_adk_llm()
         return SequentialAgent(
             name="post_booking_pipeline",
             description="Sequential post-booking pipeline: plan draft -> quote -> follow-up.",
             sub_agents=[
                 LlmAgent(
                     name="post_booking_clinical_drafter",
-                    model=adk_model,
+                    model=self.model_router.resolve_adk_model(
+                        "clinical_plan_drafting", self.llm_backend
+                    ),
                     instruction="Draft handbook-grounded treatment plan in pending_approval status.",
                     tools=list(self.clinical_toolset.as_adk_tools()),
                 ),
                 self.quote_optimizer_loop,
                 LlmAgent(
                     name="post_booking_followup_scheduler",
-                    model=adk_model,
+                    model=self.model_router.resolve_adk_model(
+                        "followup_formatting", self.llm_backend
+                    ),
                     instruction="Schedule channel-aware pre-visit follow-up reminder.",
                     tools=list(self.messaging_toolset.as_adk_tools()),
                 ),
@@ -313,10 +323,9 @@ class ClinicConciergeOrchestrator:
 
         Runtime turn execution in `handle_turn` uses the deterministic A2A/A2UI runtime.
         """
-        adk_model = self.llm_backend.as_adk_llm()
         root_agent = LlmAgent(
             name="brightsmile_clinic_concierge",
-            model=adk_model,
+            model=self.model_router.resolve_adk_model("orchestrator_root", self.llm_backend),
             instruction=(
                 "BrightSmile Dental AI Suite dual-persona orchestrator enforcing 3-boundary "
                 "auth, RBAC, PII redaction, HB-SEC-01 triage, and HITL approvals."
@@ -378,6 +387,23 @@ class ClinicConciergeOrchestrator:
             )
         return self._session_compaction_counts.get(session_id, 0)
 
+    @staticmethod
+    def _task_type_for_delegation(agent_id: str, operation: str) -> str:
+        """Map an A2A specialist + operation to its strategic ModelRouter task type."""
+        if agent_id == "clinical_planner_agent":
+            return "huddle_chart_fetch" if operation == "get_chart" else "clinical_plan_drafting"
+        if agent_id == "scheduling_agent":
+            return (
+                "slot_discovery"
+                if operation in {"find_slots", "list_schedule"}
+                else "booking_concierge"
+            )
+        if agent_id == "insurance_quote_agent":
+            return "huddle_policy_fetch" if operation == "get_policy" else "quote_optimization"
+        if agent_id == "followup_care_agent":
+            return "followup_formatting"
+        return "orchestrator_root"
+
     def _dispatch_a2a(
         self,
         *,
@@ -391,6 +417,36 @@ class ClinicConciergeOrchestrator:
         guardrails: list[str],
     ) -> A2ATaskResponse:
         """Build an authenticated A2ATaskRequest with W3C traceparent and invoke specialist."""
+        from opentelemetry import trace as otel_trace
+
+        operation = str(payload.get("operation", "execute"))
+        task_type = self._task_type_for_delegation(str(target_agent.agent_id), operation)
+        route = self.model_router.select_model(task_type)
+        intended_action = f"delegate_a2a:{target_agent.agent_id}.{operation}"
+        self.logger.log_intended_action(
+            agent_id="orchestrator",
+            action=intended_action,
+            target_agent=str(target_agent.agent_id),
+            rationale=route.rationale,
+            params={"skill_id": skill_id, "operation": operation},
+            model_tier=route.tier.value,
+            selected_model=route.model_name,
+            session_id=session_id,
+            actor_id=auth_context.actor_id,
+            role=auth_context.role,
+        )
+        current_span = otel_trace.get_current_span()
+        if current_span is not None:
+            self.tracer.record_intended_action(
+                current_span,
+                agent_id="orchestrator",
+                action=intended_action,
+                target_agent=str(target_agent.agent_id),
+                rationale=route.rationale,
+                model_tier=route.tier.value,
+                selected_model=route.model_name,
+            )
+
         carrier = self.tracer.inject_traceparent()
         req = A2ATaskRequest(
             task_id=f"task_{uuid.uuid4().hex[:8]}",
@@ -1035,8 +1091,8 @@ class ClinicConciergeOrchestrator:
                 guardrails=guardrails,
             )
 
-        # Persist redacted preferences into long-term memory (Surface 4)
-        self.memory.add_memory_sync(
+        # Persist redacted preferences asynchronously in the background (non-blocking)
+        self.memory.schedule_background_memory(
             user_id=patient_id,
             session_id=session_id,
             category="patient_preference",
@@ -2475,8 +2531,8 @@ class ClinicConciergeOrchestrator:
         self._session_slots[session_id] = list(slots_resp.output.get("slots", []))
         self._assert_valid_a2ui(slots_resp.a2ui_frames)
 
-        # Persist redacted chart preferences into long-term memory (Surface 4)
-        self.memory.add_memory_sync(
+        # Persist redacted chart preferences asynchronously in the background (non-blocking)
+        self.memory.schedule_background_memory(
             user_id=auth_context.actor_id,
             session_id=session_id,
             category="patient_preference",

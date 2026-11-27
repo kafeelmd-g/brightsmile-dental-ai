@@ -15,6 +15,12 @@ from brightsmile.models.auth import (
     DomainToolError,
 )
 from brightsmile.models.clinic import FollowupCategory, FollowupMessage, PreferredChannel
+from brightsmile.models.tool_schemas import (
+    FollowupMessageResponse,
+    PatientMessagesResponse,
+    SafeToolExecutor,
+    ToolErrorResponse,
+)
 from brightsmile.security.injection import AllergySafetyGuard
 from brightsmile.storage.database import ClinicalRepository, MessagingRepository
 from brightsmile.tools.chaos import (
@@ -245,7 +251,7 @@ class MessagingToolset(BaseDomainToolset):
         return cancelled.model_dump()
 
     def as_adk_tools(self) -> list[FunctionTool]:
-        """Expose all 4 messaging tools as Google ADK FunctionTool wrappers."""
+        """Expose all 4 messaging tools as typed Google ADK FunctionTool wrappers."""
 
         def schedule_followup(
             patient_id: str,
@@ -257,31 +263,109 @@ class MessagingToolset(BaseDomainToolset):
             appointment_id: str | None = None,
             plan_id: str | None = None,
             approval_id: str | None = None,
-        ) -> dict[str, Any]:
-            """Schedule a pre_visit, post_op, plan_summary, or recall_6m patient follow-up."""
-            return self.schedule_followup(
-                patient_id=patient_id,
-                channel=channel,  # type: ignore[arg-type]
-                category=category,  # type: ignore[arg-type]
-                scheduled_for_iso=scheduled_for_iso,
-                body=body,
-                idempotency_key=idempotency_key,
-                appointment_id=appointment_id,
-                plan_id=plan_id,
-                approval_id=approval_id,
-            )
+        ) -> FollowupMessageResponse | ToolErrorResponse:
+            """Schedule a pre_visit, post_op, plan_summary, or recall_6m patient follow-up.
 
-        def dispatch_approved_message(message_id: str, approval_id: str) -> dict[str, Any]:
-            """Dispatch an approved follow-up message immediately."""
-            return self.dispatch_approved_message(message_id=message_id, approval_id=approval_id)
+            Args:
+                patient_id: Synthetic patient identifier.
+                channel: Delivery channel matching patient preference: ``sms`` or ``email``.
+                category: Message type: ``pre_visit``, ``post_op``, ``plan_summary``, or ``recall_6m``.
+                scheduled_for_iso: ISO-8601 timestamp for scheduled outbox delivery.
+                body: Follow-up message text (validated against patient allergies).
+                idempotency_key: Unique key preventing duplicate outbox entries.
+                appointment_id: Optional linked appointment identifier.
+                plan_id: Optional linked treatment plan identifier.
+                approval_id: Verified dentist HITL approval token (required for ``post_op``
+                    and ``plan_summary``).
 
-        def list_patient_messages(patient_id: str) -> dict[str, Any]:
-            """List all follow-up messages for a patient."""
-            return self.list_patient_messages(patient_id=patient_id)
+            Returns:
+                A ``FollowupMessageResponse`` with the scheduled message, or a
+                ``ToolErrorResponse`` if approval is missing or allergies conflict.
+            """
 
-        def cancel_followup(message_id: str) -> dict[str, Any]:
-            """Cancel a scheduled follow-up message."""
-            return self.cancel_followup(message_id=message_id)
+            def _exec() -> FollowupMessageResponse:
+                raw = self.schedule_followup(
+                    patient_id=patient_id,
+                    channel=channel,  # type: ignore[arg-type]
+                    category=category,  # type: ignore[arg-type]
+                    scheduled_for_iso=scheduled_for_iso,
+                    body=body,
+                    idempotency_key=idempotency_key,
+                    appointment_id=appointment_id,
+                    plan_id=plan_id,
+                    approval_id=approval_id,
+                )
+                return FollowupMessageResponse(message=FollowupMessage.model_validate(raw))
+
+            return SafeToolExecutor.run("schedule_followup", _exec)
+
+        def dispatch_approved_message(
+            message_id: str,
+            approval_id: str,
+        ) -> FollowupMessageResponse | ToolErrorResponse:
+            """Dispatch an approved scheduled follow-up message immediately.
+
+            Args:
+                message_id: Identifier of the scheduled outbox message to send.
+                approval_id: Verified dentist HITL approval token authorizing dispatch.
+
+            Returns:
+                A ``FollowupMessageResponse`` with status ``sent`` and ``sent_at_iso``,
+                or a ``ToolErrorResponse`` if the message is missing or approval is invalid.
+            """
+
+            def _exec() -> FollowupMessageResponse:
+                raw = self.dispatch_approved_message(
+                    message_id=message_id,
+                    approval_id=approval_id,
+                )
+                return FollowupMessageResponse(
+                    message=FollowupMessage.model_validate(raw),
+                    sent_at_iso=raw.get("sent_at_iso"),
+                )
+
+            return SafeToolExecutor.run("dispatch_approved_message", _exec)
+
+        def list_patient_messages(
+            patient_id: str,
+        ) -> PatientMessagesResponse | ToolErrorResponse:
+            """List all scheduled, sent, and cancelled follow-up messages for a patient.
+
+            Args:
+                patient_id: Synthetic patient identifier.
+
+            Returns:
+                A ``PatientMessagesResponse`` containing the patient's outbox history,
+                or a ``ToolErrorResponse`` if unauthorized.
+            """
+
+            def _exec() -> PatientMessagesResponse:
+                raw = self.list_patient_messages(patient_id=patient_id)
+                return PatientMessagesResponse(
+                    patient_id=patient_id,
+                    messages=[FollowupMessage.model_validate(m) for m in raw["messages"]],
+                )
+
+            return SafeToolExecutor.run("list_patient_messages", _exec)
+
+        def cancel_followup(
+            message_id: str,
+        ) -> FollowupMessageResponse | ToolErrorResponse:
+            """Cancel a scheduled follow-up message before delivery.
+
+            Args:
+                message_id: Identifier of the scheduled outbox message to cancel.
+
+            Returns:
+                A ``FollowupMessageResponse`` with status ``cancelled``, or a
+                ``ToolErrorResponse`` if not found or already sent.
+            """
+
+            def _exec() -> FollowupMessageResponse:
+                raw = self.cancel_followup(message_id=message_id)
+                return FollowupMessageResponse(message=FollowupMessage.model_validate(raw))
+
+            return SafeToolExecutor.run("cancel_followup", _exec)
 
         return [
             FunctionTool(func=schedule_followup),
