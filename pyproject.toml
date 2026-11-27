@@ -1,0 +1,81 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "brightsmile-dental-ai"
+version = "0.1.0"
+description = "Public, 100% synthetic multi-agent dental clinic AI reference suite built on Google ADK, A2A v1.0, and A2UI v1.0."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk>=1.25.0,<2.0.0",
+    "google-genai>=1.60.0,<2.0.0",
+    "pydantic>=2.10.0,<3.0.0",
+    "pydantic-settings>=2.7.0,<3.0.0",
+    "typer>=0.20.0,<1.0.0",
+    "click>=8.1.8,<9.0.0",
+    "rich>=13.0.0,<15.0.0",
+    "PyYAML>=6.0.2,<7.0.0",
+    "PyJWT>=2.10.0,<3.0.0",
+    "jsonschema>=4.23.0,<5.0.0",
+    "opentelemetry-api>=1.30.0,<2.0.0",
+    "opentelemetry-sdk>=1.30.0,<2.0.0",
+    "httpx>=0.28.0,<1.0.0",
+    "python-dotenv>=1.0.0,<2.0.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.4.0,<9.0.0",
+    "pytest-asyncio>=0.25.0,<1.0.0",
+]
+lint = [
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "types-PyYAML>=6.0.12",
+]
+dev = [
+    "pytest>=8.4.0,<9.0.0",
+    "pytest-asyncio>=0.25.0,<1.0.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "types-PyYAML>=6.0.12",
+]
+
+[project.scripts]
+agent-cli = "brightsmile.cli.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/brightsmile", "evals"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+asyncio_mode = "auto"
+addopts = "-q --strict-markers"
+markers = [
+    "unit: fast keyless unit tests",
+    "integration: multi-agent keyless integration tests",
+    "e2e: opaque-box end-to-end tests",
+    "eval: total trajectory evaluation scenarios",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests", "evals"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+disallow_untyped_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_return_any = true
+warn_unused_ignores = true
+ignore_missing_imports = true

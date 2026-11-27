@@ -1,0 +1,27 @@
+{
+  "criteria": {
+    "tool_trajectory_avg_score": {
+      "threshold": 0.9,
+      "match_type": "IN_ORDER"
+    },
+    "response_match_score": 0.7,
+    "rubric_based_final_response_quality_v1": {
+      "threshold": 0.85,
+      "judge_model_options": {
+        "judge_model": "gemini-2.5-flash"
+      }
+    }
+  },
+  "otel_budgets": {
+    "max_a2a_hops_per_turn": 10,
+    "max_tool_retries_per_turn": 3,
+    "max_turn_latency_ms": 5000.0,
+    "require_w3c_trace_continuity": true,
+    "forbid_raw_pii": true
+  },
+  "suite": {
+    "seed": 42,
+    "default_provider": "replay_stub",
+    "scenario_count": 22
+  }
+}

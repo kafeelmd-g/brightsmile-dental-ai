@@ -1,0 +1,24 @@
+apiVersion: gemini.enterprise.google.com/v1alpha1
+kind: VertexAiMemoryBankConfig
+app_name: brightsmile
+local_fallback_backend: sqlite
+production_backend: vertex_ai
+
+vertex_ai:
+  project_env: VERTEX_AI_PROJECT
+  default_project: brightsmile-demo-project
+  location_env: VERTEX_AI_LOCATION
+  default_location: us-central1
+  agent_engine_id_env: VERTEX_AI_MEMORY_BANK_ID
+  default_agent_engine_id: brightsmile-patient-memory-bank
+  resource_template: "projects/${VERTEX_AI_PROJECT}/locations/${VERTEX_AI_LOCATION}/reasoningEngines/${VERTEX_AI_MEMORY_BANK_ID}"
+
+compliance:
+  pii_redaction_enabled: true
+  redaction_surface: memory_persistence
+  opaque_user_key_only: true
+  allowed_categories:
+    - patient_preference
+    - clinical_notes
+    - general
+  retention_days: 90

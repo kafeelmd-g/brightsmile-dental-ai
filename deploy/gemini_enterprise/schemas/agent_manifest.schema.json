@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brightsmile.example/schemas/agent_manifest.schema.json",
+  "title": "BrightSmile Gemini Enterprise Agent Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "runtime",
+    "workflows",
+    "agents",
+    "a2ui",
+    "observability",
+    "secrets_bindings"
+  ],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "gemini.enterprise.google.com/v1alpha1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "AgentEngineDeployment"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "app_name", "version", "synthetic_demo", "disclaimer"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "app_name": { "type": "string", "const": "brightsmile" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "synthetic_demo": { "type": "boolean", "const": true },
+        "disclaimer": { "type": "string", "minLength": 10 }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "python_version",
+        "adk_app",
+        "root_agent_name",
+        "default_llm_provider",
+        "production_llm_provider",
+        "gemini_model",
+        "resumability",
+        "events_compaction"
+      ],
+      "properties": {
+        "python_version": { "type": "string", "pattern": "^3\\.(1[1-9]|[2-9][0-9])$" },
+        "adk_app": { "type": "string", "minLength": 1 },
+        "root_agent_name": { "type": "string", "const": "brightsmile_clinic_concierge" },
+        "default_llm_provider": { "type": "string", "enum": ["replay_stub", "gemini"] },
+        "production_llm_provider": { "type": "string", "enum": ["gemini"] },
+        "gemini_model": { "type": "string", "minLength": 1 },
+        "resumability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["is_resumable"],
+          "properties": {
+            "is_resumable": { "type": "boolean" }
+          }
+        },
+        "events_compaction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["compaction_interval", "overlap_size"],
+          "properties": {
+            "compaction_interval": { "type": "integer", "minimum": 1 },
+            "overlap_size": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "pattern", "description"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "pattern": {
+            "type": "string",
+            "enum": ["ParallelAgent", "SequentialAgent", "LoopAgent"]
+          },
+          "max_iterations": { "type": "integer", "minimum": 1 },
+          "description": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agent_id",
+          "agent_urn",
+          "a2a_card_name",
+          "role_scope",
+          "allowed_targets",
+          "allowed_skills",
+          "allowed_tools"
+        ],
+        "properties": {
+          "agent_id": { "type": "string", "minLength": 1 },
+          "agent_urn": { "type": "string", "pattern": "^urn:brightsmile:agent:[a-z0-9_]+$" },
+          "a2a_card_name": { "type": ["string", "null"] },
+          "role_scope": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "enum": ["patient", "dentist"] }
+          },
+          "allowed_targets": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "allowed_skills": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "allowed_tools": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "a2ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "extension_uri",
+        "basic_catalog_id",
+        "custom_catalog_id",
+        "surfaces",
+        "disclaimer_required"
+      ],
+      "properties": {
+        "version": { "type": "string", "const": "v1.0" },
+        "extension_uri": { "type": "string", "format": "uri" },
+        "basic_catalog_id": { "type": "string", "format": "uri" },
+        "custom_catalog_id": { "type": "string", "minLength": 1 },
+        "surfaces": {
+          "type": "array",
+          "minItems": 5,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "disclaimer_required": { "type": "boolean" }
+      }
+    },
+    "observability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "telemetry_enabled",
+        "service_name",
+        "trace_propagation",
+        "pii_redaction_enabled",
+        "trace_export_path",
+        "structured_logging"
+      ],
+      "properties": {
+        "telemetry_enabled": { "type": "boolean" },
+        "service_name": { "type": "string", "minLength": 1 },
+        "trace_propagation": { "type": "string", "const": "w3c_traceparent" },
+        "pii_redaction_enabled": { "type": "boolean" },
+        "trace_export_path": { "type": "string", "minLength": 1 },
+        "structured_logging": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "format", "level", "pii_redaction_enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "format": { "type": "string", "enum": ["json"] },
+            "level": { "type": "string", "enum": ["DEBUG", "INFO", "WARNING", "ERROR"] },
+            "pii_redaction_enabled": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "secrets_bindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^\\$\\{SECRET_MANAGER:[a-z0-9-]+\\}$"
+      },
+      "required": ["GEMINI_API_KEY", "BRIGHTSMILE_AUTH_SECRET"]
+    }
+  }
+}

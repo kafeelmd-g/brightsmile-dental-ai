@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brightsmile.example/schemas/iam_and_auth_policy.schema.json",
+  "title": "BrightSmile Gemini Enterprise IAM and Auth Policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "boundaries",
+    "cloud_iam_least_privilege",
+    "guardrails"
+  ],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "gemini.enterprise.google.com/v1alpha1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "IAMAndAuthPolicy"
+    },
+    "boundaries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_to_orchestrator", "orchestrator_to_agent", "agent_to_tool"],
+      "properties": {
+        "user_to_orchestrator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mechanism",
+            "issuer",
+            "audience",
+            "required_claims",
+            "roles",
+            "hitl_approval"
+          ],
+          "properties": {
+            "mechanism": { "type": "string", "const": "JWT_HS256" },
+            "issuer": { "type": "string", "const": "brightsmile-auth" },
+            "audience": { "type": "string", "const": "brightsmile-suite" },
+            "required_claims": {
+              "type": "array",
+              "minItems": 7,
+              "items": { "type": "string" }
+            },
+            "roles": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "type": "string", "enum": ["patient", "dentist"] }
+            },
+            "hitl_approval": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["single_use", "ttl_seconds", "bound_fields"],
+              "properties": {
+                "single_use": { "type": "boolean" },
+                "ttl_seconds": { "type": "integer", "minimum": 60 },
+                "bound_fields": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "orchestrator_to_agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mechanism",
+            "max_delegation_depth",
+            "forbid_self_delegation",
+            "forbid_cycles",
+            "registered_urns"
+          ],
+          "properties": {
+            "mechanism": { "type": "string", "const": "SIGNED_AGENT_IDENTITY" },
+            "max_delegation_depth": { "type": "integer", "minimum": 1, "maximum": 10 },
+            "forbid_self_delegation": { "type": "boolean" },
+            "forbid_cycles": { "type": "boolean" },
+            "registered_urns": {
+              "type": "array",
+              "minItems": 5,
+              "items": {
+                "type": "string",
+                "pattern": "^urn:brightsmile:agent:[a-z0-9_]+$"
+              }
+            }
+          }
+        },
+        "agent_to_tool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fail_closed", "enforce_patient_ownership", "tool_acl_matrix"],
+          "properties": {
+            "fail_closed": { "type": "boolean" },
+            "enforce_patient_ownership": { "type": "boolean" },
+            "tool_acl_matrix": {
+              "type": "array",
+              "minItems": 17,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "tool_name",
+                  "allowed_agents",
+                  "allowed_roles",
+                  "require_patient_ownership"
+                ],
+                "properties": {
+                  "tool_name": { "type": "string", "minLength": 1 },
+                  "allowed_agents": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string" }
+                  },
+                  "allowed_roles": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string", "enum": ["patient", "dentist"] }
+                  },
+                  "require_patient_ownership": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cloud_iam_least_privilege": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service_accounts"],
+      "properties": {
+        "service_accounts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "email", "roles"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "email": { "type": "string", "minLength": 5 },
+              "roles": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "guardrails": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pii_redaction_surfaces",
+        "prompt_injection_guard_enabled",
+        "allergy_safety_guard_enabled"
+      ],
+      "properties": {
+        "pii_redaction_surfaces": {
+          "type": "array",
+          "minItems": 4,
+          "items": {
+            "type": "string",
+            "enum": ["llm_prompt", "structured_logs", "otel_spans", "memory_persistence"]
+          }
+        },
+        "prompt_injection_guard_enabled": { "type": "boolean" },
+        "allergy_safety_guard_enabled": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -1,0 +1,140 @@
+apiVersion: gemini.enterprise.google.com/v1alpha1
+kind: AgentEngineDeployment
+metadata:
+  name: brightsmile-dental-ai
+  app_name: brightsmile
+  version: "0.1.0"
+  synthetic_demo: true
+  disclaimer: "Synthetic Demo Clinic — Fictional Data Only, Not Medical Advice."
+
+runtime:
+  python_version: "3.13"
+  adk_app: "brightsmile.agents.orchestrator:ClinicConciergeOrchestrator"
+  root_agent_name: brightsmile_clinic_concierge
+  default_llm_provider: replay_stub
+  production_llm_provider: gemini
+  gemini_model: gemini-2.5-flash
+  resumability:
+    is_resumable: true
+  events_compaction:
+    compaction_interval: 6
+    overlap_size: 2
+
+workflows:
+  - name: morning_huddle_fanout
+    pattern: ParallelAgent
+    description: "Parallel morning huddle fan-out across scheduling, clinical charts, and insurance policies."
+  - name: post_booking_pipeline
+    pattern: SequentialAgent
+    description: "Sequential post-booking clinical plan drafting, itemized quote generation, and follow-up scheduling."
+  - name: quote_optimizer_loop
+    pattern: LoopAgent
+    max_iterations: 3
+    description: "Iterative benefit-cap quote optimizer evaluating split-benefit-year savings under HB-SEC-08."
+
+agents:
+  - agent_id: orchestrator
+    agent_urn: "urn:brightsmile:agent:orchestrator"
+    a2a_card_name: null
+    role_scope:
+      - patient
+      - dentist
+    allowed_targets:
+      - scheduling_agent
+      - clinical_planner_agent
+      - insurance_quote_agent
+      - followup_care_agent
+    allowed_skills: []
+    allowed_tools: []
+
+  - agent_id: scheduling_agent
+    agent_urn: "urn:brightsmile:agent:scheduling_agent"
+    a2a_card_name: scheduling-a2a
+    role_scope:
+      - patient
+      - dentist
+    allowed_targets: []
+    allowed_skills:
+      - discover-and-book-slot
+      - dentist-daily-huddle
+    allowed_tools:
+      - list_dentist_schedule
+      - find_available_slots
+      - book_appointment
+      - reschedule_appointment
+      - cancel_appointment
+
+  - agent_id: clinical_planner_agent
+    agent_urn: "urn:brightsmile:agent:clinical_planner_agent"
+    a2a_card_name: clinical-planner-a2a
+    role_scope:
+      - patient
+      - dentist
+    allowed_targets: []
+    allowed_skills:
+      - draft-handbook-treatment-plan
+      - finalize-approved-plan
+    allowed_tools:
+      - get_patient_chart
+      - search_handbook
+      - draft_treatment_plan
+      - finalize_treatment_plan
+
+  - agent_id: insurance_quote_agent
+    agent_urn: "urn:brightsmile:agent:insurance_quote_agent"
+    a2a_card_name: insurance-quote-a2a
+    role_scope:
+      - patient
+      - dentist
+    allowed_targets: []
+    allowed_skills:
+      - generate-itemized-quote
+    allowed_tools:
+      - get_procedure_catalog
+      - get_insurance_policy
+      - calculate_quote
+      - save_quote_snapshot
+
+  - agent_id: followup_care_agent
+    agent_urn: "urn:brightsmile:agent:followup_care_agent"
+    a2a_card_name: followup-care-a2a
+    role_scope:
+      - patient
+      - dentist
+    allowed_targets: []
+    allowed_skills:
+      - schedule-patient-followups
+    allowed_tools:
+      - schedule_followup
+      - dispatch_approved_message
+      - list_patient_messages
+      - cancel_followup
+
+a2ui:
+  version: v1.0
+  extension_uri: "https://a2ui.org/a2a-extension/a2ui/v1.0"
+  basic_catalog_id: "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+  custom_catalog_id: "urn:brightsmile:a2ui:catalog:v1"
+  surfaces:
+    - booking-slot-surface
+    - treatment-quote-surface
+    - dentist-huddle-surface
+    - dentist-approval-surface
+    - urgent-triage-surface
+  disclaimer_required: true
+
+observability:
+  telemetry_enabled: true
+  service_name: brightsmile-dental-ai
+  trace_propagation: w3c_traceparent
+  pii_redaction_enabled: true
+  trace_export_path: logs/traces.jsonl
+  structured_logging:
+    enabled: true
+    format: json
+    level: INFO
+    pii_redaction_enabled: true
+
+secrets_bindings:
+  GEMINI_API_KEY: "${SECRET_MANAGER:brightsmile-gemini-api-key}"
+  BRIGHTSMILE_AUTH_SECRET: "${SECRET_MANAGER:brightsmile-auth-hmac-secret}"

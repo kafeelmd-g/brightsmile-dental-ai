@@ -1,0 +1,136 @@
+apiVersion: gemini.enterprise.google.com/v1alpha1
+kind: IAMAndAuthPolicy
+
+boundaries:
+  user_to_orchestrator:
+    mechanism: JWT_HS256
+    issuer: brightsmile-auth
+    audience: brightsmile-suite
+    required_claims:
+      - sub
+      - role
+      - iss
+      - aud
+      - iat
+      - exp
+      - jti
+    roles:
+      - patient
+      - dentist
+    hitl_approval:
+      single_use: true
+      ttl_seconds: 900
+      bound_fields:
+        - plan_id
+        - dentist_id
+
+  orchestrator_to_agent:
+    mechanism: SIGNED_AGENT_IDENTITY
+    max_delegation_depth: 4
+    forbid_self_delegation: true
+    forbid_cycles: true
+    registered_urns:
+      - "urn:brightsmile:agent:orchestrator"
+      - "urn:brightsmile:agent:scheduling_agent"
+      - "urn:brightsmile:agent:clinical_planner_agent"
+      - "urn:brightsmile:agent:insurance_quote_agent"
+      - "urn:brightsmile:agent:followup_care_agent"
+
+  agent_to_tool:
+    fail_closed: true
+    enforce_patient_ownership: true
+    tool_acl_matrix:
+      - tool_name: list_dentist_schedule
+        allowed_agents: [scheduling_agent]
+        allowed_roles: [dentist]
+        require_patient_ownership: false
+      - tool_name: find_available_slots
+        allowed_agents: [scheduling_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: false
+      - tool_name: book_appointment
+        allowed_agents: [scheduling_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: reschedule_appointment
+        allowed_agents: [scheduling_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: cancel_appointment
+        allowed_agents: [scheduling_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: get_patient_chart
+        allowed_agents: [clinical_planner_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: search_handbook
+        allowed_agents: [clinical_planner_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: false
+      - tool_name: draft_treatment_plan
+        allowed_agents: [clinical_planner_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: finalize_treatment_plan
+        allowed_agents: [clinical_planner_agent]
+        allowed_roles: [dentist]
+        require_patient_ownership: false
+      - tool_name: get_procedure_catalog
+        allowed_agents: [insurance_quote_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: false
+      - tool_name: get_insurance_policy
+        allowed_agents: [insurance_quote_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: calculate_quote
+        allowed_agents: [insurance_quote_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: save_quote_snapshot
+        allowed_agents: [insurance_quote_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: schedule_followup
+        allowed_agents: [followup_care_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: dispatch_approved_message
+        allowed_agents: [followup_care_agent]
+        allowed_roles: [dentist]
+        require_patient_ownership: false
+      - tool_name: list_patient_messages
+        allowed_agents: [followup_care_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+      - tool_name: cancel_followup
+        allowed_agents: [followup_care_agent]
+        allowed_roles: [patient, dentist]
+        require_patient_ownership: true
+
+cloud_iam_least_privilege:
+  service_accounts:
+    - name: brightsmile-orchestrator-sa
+      email: "brightsmile-orchestrator-sa@brightsmile-demo-project.iam.gserviceaccount.com"
+      roles:
+        - "roles/aiplatform.user"
+        - "roles/secretmanager.secretAccessor"
+    - name: brightsmile-memory-sa
+      email: "brightsmile-memory-sa@brightsmile-demo-project.iam.gserviceaccount.com"
+      roles:
+        - "roles/aiplatform.user"
+    - name: brightsmile-telemetry-sa
+      email: "brightsmile-telemetry-sa@brightsmile-demo-project.iam.gserviceaccount.com"
+      roles:
+        - "roles/cloudtrace.agent"
+        - "roles/logging.logWriter"
+
+guardrails:
+  pii_redaction_surfaces:
+    - llm_prompt
+    - structured_logs
+    - otel_spans
+    - memory_persistence
+  prompt_injection_guard_enabled: true
+  allergy_safety_guard_enabled: true

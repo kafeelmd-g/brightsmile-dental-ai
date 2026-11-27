@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brightsmile.example/schemas/memory_bank_config.schema.json",
+  "title": "BrightSmile Vertex AI Memory Bank Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "app_name",
+    "local_fallback_backend",
+    "production_backend",
+    "vertex_ai",
+    "compliance"
+  ],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "gemini.enterprise.google.com/v1alpha1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "VertexAiMemoryBankConfig"
+    },
+    "app_name": {
+      "type": "string",
+      "const": "brightsmile"
+    },
+    "local_fallback_backend": {
+      "type": "string",
+      "enum": ["in_memory", "sqlite"]
+    },
+    "production_backend": {
+      "type": "string",
+      "const": "vertex_ai"
+    },
+    "vertex_ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_env",
+        "default_project",
+        "location_env",
+        "default_location",
+        "agent_engine_id_env",
+        "default_agent_engine_id",
+        "resource_template"
+      ],
+      "properties": {
+        "project_env": { "type": "string", "const": "VERTEX_AI_PROJECT" },
+        "default_project": { "type": "string", "minLength": 1 },
+        "location_env": { "type": "string", "const": "VERTEX_AI_LOCATION" },
+        "default_location": { "type": "string", "minLength": 1 },
+        "agent_engine_id_env": { "type": "string", "const": "VERTEX_AI_MEMORY_BANK_ID" },
+        "default_agent_engine_id": { "type": "string", "minLength": 1 },
+        "resource_template": {
+          "type": "string",
+          "pattern": "^projects/\\$\\{VERTEX_AI_PROJECT\\}/locations/\\$\\{VERTEX_AI_LOCATION\\}/reasoningEngines/\\$\\{VERTEX_AI_MEMORY_BANK_ID\\}$"
+        }
+      }
+    },
+    "compliance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pii_redaction_enabled",
+        "redaction_surface",
+        "opaque_user_key_only",
+        "allowed_categories",
+        "retention_days"
+      ],
+      "properties": {
+        "pii_redaction_enabled": { "type": "boolean" },
+        "redaction_surface": { "type": "string", "const": "memory_persistence" },
+        "opaque_user_key_only": { "type": "boolean" },
+        "allowed_categories": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["patient_preference", "clinical_notes", "general"]
+          }
+        },
+        "retention_days": { "type": "integer", "minimum": 1, "maximum": 365 }
+      }
+    }
+  }
+}

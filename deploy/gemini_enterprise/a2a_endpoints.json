@@ -1,0 +1,256 @@
+{
+  "schema_version": "1.0.0",
+  "protocol": "A2A/1.0",
+  "a2ui_extension_uri": "https://a2ui.org/a2a-extension/a2ui/v1.0",
+  "custom_catalog_id": "urn:brightsmile:a2ui:catalog:v1",
+  "orchestrator": {
+    "agent_id": "orchestrator",
+    "agent_urn": "urn:brightsmile:agent:orchestrator",
+    "app_name": "brightsmile",
+    "root_agent": "brightsmile_clinic_concierge"
+  },
+  "specialists": [
+    {
+      "agent_id": "scheduling_agent",
+      "agent_urn": "urn:brightsmile:agent:scheduling_agent",
+      "agent_card": {
+        "name": "scheduling-a2a",
+        "description": "BrightSmile clinic scheduling specialist for conflict-free dentist and operatory slot discovery, atomic booking, reschedule/cancel, and daily huddles.",
+        "version": "1.0.0",
+        "supportedInterfaces": [
+          {
+            "url": "http://localhost:8000/a2a/scheduling-a2a",
+            "protocolBinding": "JSONRPC",
+            "protocolVersion": "1.0"
+          }
+        ],
+        "capabilities": {
+          "streaming": true,
+          "pushNotifications": false,
+          "extendedAgentCard": false,
+          "extensions": [
+            {
+              "uri": "https://a2ui.org/a2a-extension/a2ui/v1.0",
+              "description": "A2UI v1.0 declarative booking slot surface emission.",
+              "required": false,
+              "params": {
+                "supportedCatalogIds": [
+                  "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                  "urn:brightsmile:a2ui:catalog:v1"
+                ]
+              }
+            }
+          ]
+        },
+        "defaultInputModes": [
+          "application/json",
+          "text/plain"
+        ],
+        "defaultOutputModes": [
+          "application/json"
+        ],
+        "skills": [
+          {
+            "id": "discover-and-book-slot",
+            "name": "Discover and Book Appointment Slot",
+            "description": "Find conflict-free dentist/chair slots with anxiety buffers and atomically book, reschedule, or cancel appointments.",
+            "tags": [
+              "scheduling",
+              "booking",
+              "calendar",
+              "a2ui"
+            ],
+            "examples": [
+              "Find morning exam slots for pat_maya with +15m anxiety buffer."
+            ]
+          },
+          {
+            "id": "dentist-daily-huddle",
+            "name": "Dentist Daily Huddle Schedule",
+            "description": "Retrieve a dentist's daily appointment roster for morning huddle.",
+            "tags": [
+              "huddle",
+              "dentist",
+              "calendar"
+            ],
+            "examples": [
+              "List Dr. Priya Nair's appointments for 2026-12-03."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "agent_id": "clinical_planner_agent",
+      "agent_urn": "urn:brightsmile:agent:clinical_planner_agent",
+      "agent_card": {
+        "name": "clinical-planner-a2a",
+        "description": "BrightSmile clinical knowledge specialist for patient charts, Handbook RAG (HB-SEC-01..12), grounded treatment plan drafting, and HITL finalization.",
+        "version": "1.0.0",
+        "supportedInterfaces": [
+          {
+            "url": "http://localhost:8000/a2a/clinical-planner-a2a",
+            "protocolBinding": "JSONRPC",
+            "protocolVersion": "1.0"
+          }
+        ],
+        "capabilities": {
+          "streaming": true,
+          "pushNotifications": false,
+          "extendedAgentCard": false,
+          "extensions": [
+            {
+              "uri": "https://a2ui.org/a2a-extension/a2ui/v1.0",
+              "description": "A2UI v1.0 clinical roadmap & approval surface support.",
+              "required": false,
+              "params": {
+                "supportedCatalogIds": [
+                  "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                  "urn:brightsmile:a2ui:catalog:v1"
+                ]
+              }
+            }
+          ]
+        },
+        "defaultInputModes": [
+          "application/json",
+          "text/plain"
+        ],
+        "defaultOutputModes": [
+          "application/json"
+        ],
+        "skills": [
+          {
+            "id": "draft-handbook-treatment-plan",
+            "name": "Draft Handbook-Grounded Treatment Plan",
+            "description": "Retrieve patient chart, search synthetic clinical handbook chapters, and draft phased treatment plans grounded in HB-SEC citations.",
+            "tags": [
+              "clinical",
+              "rag",
+              "treatment-plan",
+              "a2ui"
+            ],
+            "examples": [
+              "Draft root canal + crown roadmap grounded in HB-SEC-04/05."
+            ]
+          },
+          {
+            "id": "finalize-approved-plan",
+            "name": "Finalize Dentist-Approved Treatment Plan",
+            "description": "Finalize a pending treatment plan to approved or rejected using a verified single-use dentist HMAC approval_id.",
+            "tags": [
+              "hitl",
+              "approval",
+              "dentist"
+            ],
+            "examples": [
+              "Approve plan_001 with verified dentist approval_id."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "agent_id": "insurance_quote_agent",
+      "agent_urn": "urn:brightsmile:agent:insurance_quote_agent",
+      "agent_card": {
+        "name": "insurance-quote-a2a",
+        "description": "BrightSmile billing specialist for exact integer-cent dental quotes, self-pay discount policy enforcement (<=15%), and split-benefit-year optimization.",
+        "version": "1.0.0",
+        "supportedInterfaces": [
+          {
+            "url": "http://localhost:8000/a2a/insurance-quote-a2a",
+            "protocolBinding": "JSONRPC",
+            "protocolVersion": "1.0"
+          }
+        ],
+        "capabilities": {
+          "streaming": true,
+          "pushNotifications": false,
+          "extendedAgentCard": false,
+          "extensions": [
+            {
+              "uri": "https://a2ui.org/a2a-extension/a2ui/v1.0",
+              "description": "A2UI v1.0 itemized quote breakdown & live patch support.",
+              "required": false,
+              "params": {
+                "supportedCatalogIds": [
+                  "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                  "urn:brightsmile:a2ui:catalog:v1"
+                ]
+              }
+            }
+          ]
+        },
+        "defaultInputModes": [
+          "application/json",
+          "text/plain"
+        ],
+        "defaultOutputModes": [
+          "application/json"
+        ],
+        "skills": [
+          {
+            "id": "generate-itemized-quote",
+            "name": "Generate & Optimize Itemized Dental Quote",
+            "description": "Compute exact-cent dental estimates across insurance, self_pay, and split_benefit_year modes with annual benefit-cap optimization.",
+            "tags": [
+              "billing",
+              "insurance",
+              "quote",
+              "a2ui"
+            ],
+            "examples": [
+              "Optimize BS-310 + BS-320 quote for pat_elena under HB-SEC-08."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "agent_id": "followup_care_agent",
+      "agent_urn": "urn:brightsmile:agent:followup_care_agent",
+      "agent_card": {
+        "name": "followup-care-a2a",
+        "description": "BrightSmile background messaging specialist for allergy-checked, channel-aware pre-visit, post-op, plan summary, and 6-month recall follow-ups.",
+        "version": "1.0.0",
+        "supportedInterfaces": [
+          {
+            "url": "http://localhost:8000/a2a/followup-care-a2a",
+            "protocolBinding": "JSONRPC",
+            "protocolVersion": "1.0"
+          }
+        ],
+        "capabilities": {
+          "streaming": true,
+          "pushNotifications": false,
+          "extendedAgentCard": false,
+          "extensions": []
+        },
+        "defaultInputModes": [
+          "application/json",
+          "text/plain"
+        ],
+        "defaultOutputModes": [
+          "application/json"
+        ],
+        "skills": [
+          {
+            "id": "schedule-patient-followups",
+            "name": "Schedule & Dispatch Patient Follow-Ups",
+            "description": "Schedule channel-aware reminders, enforce allergy safety checks, and dispatch dentist-approved post-op or plan summary messages.",
+            "tags": [
+              "messaging",
+              "followup",
+              "recall",
+              "allergy-safe"
+            ],
+            "examples": [
+              "Schedule SMS pre-visit reminder for pat_maya."
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
