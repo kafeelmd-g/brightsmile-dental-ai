@@ -8,7 +8,10 @@ include .env
 export
 endif
 
+HOST ?= 0.0.0.0
+HOST ?= 127.0.0.1
 PORT ?= 8501
+ALLOW_ORIGINS ?= regex:https?://.*
 SCENARIO ?= all
 EVAL_PROVIDER ?= replay_stub
 
@@ -21,7 +24,7 @@ help:
 	@echo ""
 	@echo "  make env-init          Create local .env from .env.example (if not present)"
 	@echo "  make install           Install dependencies with uv (uv sync --dev)"
-	@echo "  make playground        Launch ADK Web UI using .env settings (PORT=8501)"
+	@echo "  make playground        Launch ADK Web UI using .env settings (HOST=0.0.0.0 PORT=8501)"
 	@echo "  make demo-patient      Run a Patient Concierge turn (uses .env LLM_PROVIDER)"
 	@echo "  make demo-dentist      Run a Dentist Copilot huddle turn (uses .env LLM_PROVIDER)"
 	@echo "  make test              Run keyless TDD unit, integration, adversarial & hygiene tests"
@@ -106,13 +109,14 @@ demo-dentist:
 
 playground:
 	@echo "==============================================================================="
-	@echo "| Starting BrightSmile Dental AI ADK Web Playground on port $(PORT)..."
+	@echo "| Starting BrightSmile Dental AI ADK Web Playground on $(HOST):$(PORT)..."
 	@echo "| Config loaded from: .env (LLM_PROVIDER=$${LLM_PROVIDER:-replay_stub})"
+	@echo "| Allowed Origins: $(ALLOW_ORIGINS)"
 	@echo "|                                                                             |"
 	@echo "| Select the 'app' folder in the UI to interact with BrightSmile.             |"
 	@echo "| Try asking: I have cold sensitivity on my lower right molar, Thu morning?   |"
 	@echo "==============================================================================="
-	uv run agent-cli adk web . --port $(PORT) --reload_agents
+	uv run agent-cli adk web . --host $(HOST) --port $(PORT) --allow_origins "$(ALLOW_ORIGINS)" --reload_agents
 
 # ==============================================================================
 # Gemini Enterprise Deployment Preparation (Offline / Dry-Run)
