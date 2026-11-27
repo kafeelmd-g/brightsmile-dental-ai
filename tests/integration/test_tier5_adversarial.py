@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -208,9 +208,7 @@ def test_adv_draft_treatment_plan_tool_and_phase_title_allergy_enforcement(
 def test_adv_finalize_plan_rejects_dentist_id_spoofing(tmp_path: Path) -> None:
     orch = _make_orchestrator(tmp_path)
     try:
-        nair_auth = orch.security.auth.verify_user_token(
-            _issue_token(orch, "doc_nair", "dentist")
-        )
+        nair_auth = orch.security.auth.verify_user_token(_issue_token(orch, "doc_nair", "dentist"))
         planner_id = orch.security.identity.issue_identity("clinical_planner_agent")
 
         drafted = orch.clinical_toolset.draft_treatment_plan(
@@ -289,8 +287,7 @@ def test_adv_approve_and_send_cross_session_binds_plan_patient_id(
         assert approve_carlos.status == "completed"
         assert len(orch.storage.messaging.list_messages(patient_id="pat_maya")) == maya_before
         assert (
-            len(orch.storage.messaging.list_messages(patient_id="pat_carlos"))
-            == carlos_before + 1
+            len(orch.storage.messaging.list_messages(patient_id="pat_carlos")) == carlos_before + 1
         )
 
         # Case B: Draft plan for pat_maya (Penicillin allergy), attempt cross-session mismatch
@@ -418,9 +415,7 @@ def test_adv_idempotency_key_isolation_across_patients_calendar_and_messaging(
 ) -> None:
     orch = _make_orchestrator(tmp_path)
     try:
-        maya_auth = orch.security.auth.verify_user_token(
-            _issue_token(orch, "pat_maya", "patient")
-        )
+        maya_auth = orch.security.auth.verify_user_token(_issue_token(orch, "pat_maya", "patient"))
         elena_auth = orch.security.auth.verify_user_token(
             _issue_token(orch, "pat_elena", "patient")
         )
@@ -511,7 +506,7 @@ def test_adv_sqlite_concurrent_booking_race_zero_crashes_single_winner(
                 return "BOOKED"
             except DomainToolError as exc:
                 return f"ERR:{exc.code.value}"
-            except Exception as exc:  # noqa: BLE001 — capture unexpected crashes for assertion
+            except Exception as exc:
                 return f"CRASH:{type(exc).__name__}:{exc}"
 
         with ThreadPoolExecutor(max_workers=8) as pool:

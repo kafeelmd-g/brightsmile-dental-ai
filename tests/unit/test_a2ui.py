@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from brightsmile.a2ui import (
     A2UISurfaceBuilder,
     A2UIValidator,
@@ -246,7 +244,9 @@ def test_validator_rejects_unknown_component_dangling_child_and_bad_order() -> N
                 components=[
                     A2UIComponent(id="root", component="Column", children=["missing_id"]),
                     A2UIComponent(id="dup", component="UnknownWidget"),
-                    A2UIComponent(id="dup", component="DisclaimerBanner", text=SYNTHETIC_DISCLAIMER_TEXT),
+                    A2UIComponent(
+                        id="dup", component="DisclaimerBanner", text=SYNTHETIC_DISCLAIMER_TEXT
+                    ),
                 ],
             )
         )
@@ -376,11 +376,7 @@ def test_quote_unavailable_surface_has_disclaimer_alert_and_zero_fabricated_pric
     assert "AlertBadge" in comp_types
     assert "QuoteBreakdownTable" not in comp_types
 
-    data_paths = {
-        f.updateDataModel.path
-        for f in frames
-        if f.updateDataModel is not None
-    }
+    data_paths = {f.updateDataModel.path for f in frames if f.updateDataModel is not None}
     assert "/quote/unavailable" in data_paths
     assert "/quote/totals" not in data_paths
     assert "/quote/line_items" not in data_paths

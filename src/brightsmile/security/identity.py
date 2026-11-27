@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import ClassVar
 
 from brightsmile.config import Settings
 from brightsmile.models.auth import (
@@ -129,7 +130,7 @@ class AgentIdentityRegistry:
         """Return all registered agent identifiers."""
         return tuple(self._specs.keys())
 
-    _AGENT_ID_ALIASES: dict[str, str] = {
+    _AGENT_ID_ALIASES: ClassVar[dict[str, str]] = {
         "clinic_concierge_orchestrator": "orchestrator",
     }
 
@@ -275,7 +276,7 @@ class AgentIdentityRegistry:
     ) -> AgentIdentity:
         """Verify an A2A hop and return a signed target AgentIdentity with appended hop."""
         self.verify_hop(caller, target_agent_id, skill=skill)
-        timestamp_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        timestamp_iso = datetime.now(UTC).isoformat(timespec="seconds")
         signature = self._sign_hop(
             caller_agent_id=caller.agent_id,
             target_agent_id=target_agent_id,
@@ -383,7 +384,7 @@ class AgentIdentityRegistry:
         )
         return hmac.new(
             self._secret_bytes,
-            f"agent-id:{canonical}".encode("utf-8"),
+            f"agent-id:{canonical}".encode(),
             hashlib.sha256,
         ).hexdigest()
 
@@ -395,7 +396,9 @@ class AgentIdentityRegistry:
         skill: str | None,
         timestamp_iso: str,
     ) -> str:
-        payload = f"delegation-hop:{caller_agent_id}|{target_agent_id}|{skill or ''}|{timestamp_iso}"
+        payload = (
+            f"delegation-hop:{caller_agent_id}|{target_agent_id}|{skill or ''}|{timestamp_iso}"
+        )
         return hmac.new(
             self._secret_bytes,
             payload.encode("utf-8"),

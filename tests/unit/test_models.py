@@ -96,7 +96,9 @@ class TestAuthModelsAndErrors:
             AllergyContraindicationError("Penicillin").code
             == DomainErrorCode.ERR_ALLERGY_CONTRAINDICATION
         )
-        tool_err = DomainToolError(DomainErrorCode.ERR_SLOT_CONFLICT, "Overlap", {"chair": "chair_1"})
+        tool_err = DomainToolError(
+            DomainErrorCode.ERR_SLOT_CONFLICT, "Overlap", {"chair": "chair_1"}
+        )
         assert tool_err.to_dict() == {
             "error_code": "ERR_SLOT_CONFLICT",
             "message": "Overlap",

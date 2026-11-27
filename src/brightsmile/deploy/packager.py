@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
 import yaml
+from pydantic import BaseModel, Field
 
 from brightsmile.deploy.validator import GeminiEnterpriseValidator
 

@@ -179,9 +179,7 @@ class InsuranceQuoteAgent(BaseSpecialistAgent):
         )
 
         # Bounded quote optimization loop (max_iterations = 3, mirroring ADK LoopAgent)
-        current_mode = (
-            "self_pay" if policy.get("payer_name") == "SELF_PAY" else requested_mode
-        )
+        current_mode = "self_pay" if policy.get("payer_name") == "SELF_PAY" else requested_mode
         iterations = 0
         optimization_applied = False
         optimization_citation: str | None = None

@@ -65,7 +65,8 @@ class SQLiteDatabase:
 
     def fetchone(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Row | None:
         with self._lock:
-            return self._conn.execute(sql, params).fetchone()
+            row: sqlite3.Row | None = self._conn.execute(sql, params).fetchone()
+            return row
 
     def fetchall(self, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
         with self._lock:
@@ -164,9 +165,7 @@ class CalendarRepository:
         return dentist
 
     def get_dentist(self, dentist_id: str) -> Dentist | None:
-        row = self.db.fetchone(
-            "SELECT * FROM dentists WHERE dentist_id = ?", (dentist_id,)
-        )
+        row = self.db.fetchone("SELECT * FROM dentists WHERE dentist_id = ?", (dentist_id,))
         return self._row_to_dentist(row) if row else None
 
     def list_dentists(self, specialty: Specialty | None = None) -> list[Dentist]:
@@ -176,9 +175,7 @@ class CalendarRepository:
                 (specialty,),
             )
         else:
-            rows = self.db.fetchall(
-                "SELECT * FROM dentists ORDER BY dentist_id"
-            )
+            rows = self.db.fetchall("SELECT * FROM dentists ORDER BY dentist_id")
         return [self._row_to_dentist(row) for row in rows]
 
     def upsert_operatory(self, operatory: Operatory) -> Operatory:
@@ -196,15 +193,11 @@ class CalendarRepository:
         return operatory
 
     def get_operatory(self, chair_id: str) -> Operatory | None:
-        row = self.db.fetchone(
-            "SELECT * FROM operatories WHERE chair_id = ?", (chair_id,)
-        )
+        row = self.db.fetchone("SELECT * FROM operatories WHERE chair_id = ?", (chair_id,))
         return self._row_to_operatory(row) if row else None
 
     def list_operatories(self) -> list[Operatory]:
-        rows = self.db.fetchall(
-            "SELECT * FROM operatories ORDER BY chair_id"
-        )
+        rows = self.db.fetchall("SELECT * FROM operatories ORDER BY chair_id")
         return [self._row_to_operatory(row) for row in rows]
 
     def get_appointment(self, appointment_id: str) -> Appointment | None:
@@ -465,9 +458,7 @@ class CalendarRepository:
                 )
             current = self._row_to_appointment(row)
             updated_notes = (
-                f"{current.notes}\nCancelled: {reason}".strip()
-                if reason
-                else current.notes
+                f"{current.notes}\nCancelled: {reason}".strip() if reason else current.notes
             )
             conn.execute(
                 "UPDATE appointments SET status = 'cancelled', notes = ? WHERE appointment_id = ?",
@@ -589,15 +580,11 @@ class ClinicalRepository:
         return chart
 
     def get_patient_chart(self, patient_id: str) -> PatientChart | None:
-        row = self.db.fetchone(
-            "SELECT * FROM patient_charts WHERE patient_id = ?", (patient_id,)
-        )
+        row = self.db.fetchone("SELECT * FROM patient_charts WHERE patient_id = ?", (patient_id,))
         return self._row_to_chart(row) if row else None
 
     def list_patient_charts(self) -> list[PatientChart]:
-        rows = self.db.fetchall(
-            "SELECT * FROM patient_charts ORDER BY patient_id"
-        )
+        rows = self.db.fetchall("SELECT * FROM patient_charts ORDER BY patient_id")
         return [self._row_to_chart(row) for row in rows]
 
     def create_treatment_plan(self, plan: TreatmentPlan) -> TreatmentPlan:
@@ -625,9 +612,7 @@ class ClinicalRepository:
         return plan
 
     def get_treatment_plan(self, plan_id: str) -> TreatmentPlan | None:
-        row = self.db.fetchone(
-            "SELECT * FROM treatment_plans WHERE plan_id = ?", (plan_id,)
-        )
+        row = self.db.fetchone("SELECT * FROM treatment_plans WHERE plan_id = ?", (plan_id,))
         return self._row_to_plan(row) if row else None
 
     def list_treatment_plans(
@@ -811,9 +796,7 @@ class BillingRepository:
                 codes,
             )
         else:
-            rows = self.db.fetchall(
-                "SELECT * FROM procedure_catalog ORDER BY procedure_code"
-            )
+            rows = self.db.fetchall("SELECT * FROM procedure_catalog ORDER BY procedure_code")
         return [self._row_to_procedure(row) for row in rows]
 
     def upsert_insurance_policy(self, policy: InsurancePolicy) -> InsurancePolicy:
@@ -880,9 +863,7 @@ class BillingRepository:
         return snapshot
 
     def get_quote_snapshot(self, quote_id: str) -> QuoteSnapshot | None:
-        row = self.db.fetchone(
-            "SELECT * FROM quote_snapshots WHERE quote_id = ?", (quote_id,)
-        )
+        row = self.db.fetchone("SELECT * FROM quote_snapshots WHERE quote_id = ?", (quote_id,))
         return self._row_to_snapshot(row) if row else None
 
     def list_quote_snapshots(self, patient_id: str) -> list[QuoteSnapshot]:
@@ -971,9 +952,7 @@ class MessagingRepository:
         self.db.close()
 
     def get_message(self, message_id: str) -> FollowupMessage | None:
-        row = self.db.fetchone(
-            "SELECT * FROM followup_outbox WHERE message_id = ?", (message_id,)
-        )
+        row = self.db.fetchone("SELECT * FROM followup_outbox WHERE message_id = ?", (message_id,))
         return self._row_to_message(row) if row else None
 
     def get_message_by_idempotency_key(self, idempotency_key: str) -> FollowupMessage | None:

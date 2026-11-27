@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import time
 from typing import Any
 
 import jwt
@@ -253,7 +253,9 @@ class TestAgentIdentityRegistry:
         # Specialist -> specialist lateral hop is rejected
         sched = registry.delegate(orchestrator, "scheduling_agent", skill="discover-and-book-slot")
         with pytest.raises(AgentIdentityError):
-            registry.verify_hop(sched, "clinical_planner_agent", skill="draft-handbook-treatment-plan")
+            registry.verify_hop(
+                sched, "clinical_planner_agent", skill="draft-handbook-treatment-plan"
+            )
 
         # Invalid skill on valid target is rejected
         with pytest.raises(AgentIdentityError):

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import threading
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-import json
 from pathlib import Path
-import threading
 from typing import Any
 
 from opentelemetry import context as otel_context
@@ -202,7 +202,7 @@ class JSONLSpanExporter(SpanExporter):
                         record = self._serialize_span(span)
                         handle.write(f"{json.dumps(record, default=str, ensure_ascii=False)}\n")
             return SpanExportResult.SUCCESS
-        except Exception:  # noqa: BLE001 — fault-tolerant telemetry export
+        except Exception:
             return SpanExportResult.FAILURE
 
     def shutdown(self) -> None:
@@ -225,9 +225,7 @@ class TelemetryTracer:
         self._pii = pii_redactor or PIIRedactor()
         self._trace_file = Path(trace_file) if trace_file is not None else Path("logs/traces.jsonl")
         self._propagator = TraceContextTextMapPropagator()
-        self._provider = TracerProvider(
-            resource=Resource.create({"service.name": service_name})
-        )
+        self._provider = TracerProvider(resource=Resource.create({"service.name": service_name}))
         jsonl_processor = PIIRedactingSpanProcessor(
             SimpleSpanProcessor(JSONLSpanExporter(self._trace_file)),
             pii_redactor=self._pii,
@@ -287,11 +285,9 @@ class TelemetryTracer:
         attributes: Mapping[str, Any] | None = None,
         parent_carrier: Mapping[str, str] | None = None,
         kind: SpanKind = SpanKind.INTERNAL,
-    ) -> Iterator[Span]:
+    ) -> Iterator[trace.Span]:
         """Start an active span, optionally linked to an incoming W3C traceparent carrier."""
-        parent_ctx = (
-            self.extract_context(parent_carrier) if parent_carrier is not None else None
-        )
+        parent_ctx = self.extract_context(parent_carrier) if parent_carrier is not None else None
         with self._tracer.start_as_current_span(
             name,
             context=parent_ctx,

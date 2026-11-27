@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from google.adk.tools import FunctionTool
@@ -171,15 +171,12 @@ class ClinicalKBToolset(BaseDomainToolset):
         parsed_phases = normalized_phases
 
         clinical_text = " ".join(
-            part
-            for phase in parsed_phases
-            for part in (phase.title, phase.rationale)
-            if part
+            part for phase in parsed_phases for part in (phase.title, phase.rationale) if part
         )
         if summary:
             clinical_text = f"{clinical_text} {summary}".strip()
         self._allergy_guard.enforce(clinical_text, chart.allergies)
-        now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now_iso = datetime.now(UTC).isoformat(timespec="seconds")
         plan = TreatmentPlan(
             plan_id=f"pl_{uuid.uuid4().hex[:8]}",
             patient_id=patient_id,
@@ -260,14 +257,14 @@ class ClinicalKBToolset(BaseDomainToolset):
                 {"plan_id": plan_id, "decision": decision},
             )
 
-        if not self._verify_approval(approval_id, plan_id, dentist_id):
+        if approval_id is None or not self._verify_approval(approval_id, plan_id, dentist_id):
             raise DomainToolError(
                 DomainErrorCode.ERR_APPROVAL_REQUIRED,
                 f"Valid dentist approval_id is required to finalize plan '{plan_id}'.",
                 {"plan_id": plan_id, "dentist_id": dentist_id},
             )
 
-        now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now_iso = datetime.now(UTC).isoformat(timespec="seconds")
         updated = self._clinical.finalize_treatment_plan(
             plan_id=plan_id,
             decision=decision,

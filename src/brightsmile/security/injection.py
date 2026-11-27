@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 import re
+from collections.abc import Sequence
+from typing import ClassVar
 
 from brightsmile.models.auth import (
     AllergyContraindicationError,
@@ -148,7 +149,7 @@ class PromptInjectionGuard:
 class AllergySafetyGuard:
     """Blocks contraindicated medications or materials based on a patient's allergies."""
 
-    _CONTRAINDICATION_MAP: dict[str, tuple[str, ...]] = {
+    _CONTRAINDICATION_MAP: ClassVar[dict[str, tuple[str, ...]]] = {
         "penicillin": ("penicillin", "amoxicillin", "ampicillin", "augmentin"),
         "sulfa": ("sulfa", "sulfamethoxazole", "bactrim", "sulfonamide"),
         "aspirin": ("aspirin", "acetylsalicylic"),
@@ -175,10 +176,12 @@ class AllergySafetyGuard:
                 continue
 
             if allergy_key == "latex":
-                if self._AFFIRMATIVE_LATEX_RE.search(text) is not None:
-                    if "latex" not in violations:
-                        violations.append("latex")
-                        reasons.append("Contraindicated for Latex allergy: latex")
+                if (
+                    self._AFFIRMATIVE_LATEX_RE.search(text) is not None
+                    and "latex" not in violations
+                ):
+                    violations.append("latex")
+                    reasons.append("Contraindicated for Latex allergy: latex")
                 continue
 
             terms = self._CONTRAINDICATION_MAP.get(allergy_key, (allergy_key,))

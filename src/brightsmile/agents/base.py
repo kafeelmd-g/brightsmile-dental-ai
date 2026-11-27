@@ -61,9 +61,7 @@ class BaseSpecialistAgent(ABC):
 
     def handle_task(self, request: A2ATaskRequest) -> A2ATaskResponse:
         """Verify Boundary 2 caller identity, propagate W3C traceparent, and execute task."""
-        parent_carrier = (
-            {"traceparent": request.traceparent} if request.traceparent else None
-        )
+        parent_carrier = {"traceparent": request.traceparent} if request.traceparent else None
         tool_calls: list[dict[str, Any]] = []
 
         with self.tracer.start_span(
@@ -181,10 +179,7 @@ class BaseSpecialistAgent(ABC):
                     )
                     return result
                 except DomainToolError as exc:
-                    if (
-                        exc.code == DomainErrorCode.ERR_SERVICE_TIMEOUT
-                        and attempt < max_attempts
-                    ):
+                    if exc.code == DomainErrorCode.ERR_SERVICE_TIMEOUT and attempt < max_attempts:
                         span.set_attribute("guardrail_triggered", exc.code.value)
                         tool_calls.append(
                             {

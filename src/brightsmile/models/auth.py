@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 Role = Literal["patient", "dentist"]
 
 
-class DomainErrorCode(str, Enum):
+class DomainErrorCode(StrEnum):
     """Canonical error codes shared across security, agents, and domain toolsets."""
 
     ERR_SLOT_CONFLICT = "ERR_SLOT_CONFLICT"

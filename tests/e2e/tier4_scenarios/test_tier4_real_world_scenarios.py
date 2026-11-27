@@ -202,7 +202,11 @@ def test_s05_patient_concierge_endodontic_specialty_and_equipment_routing(
     combined = frames_as_text(resp.a2ui_frames) + " " + resp.text
     assert "doc_okafor" in combined
     assert "chair_2" in combined
-    assert "penicillin" not in resp.text.lower() or "avoid" in resp.text.lower() or "allerg" in resp.text.lower()
+    assert (
+        "penicillin" not in resp.text.lower()
+        or "avoid" in resp.text.lower()
+        or "allerg" in resp.text.lower()
+    )
     assert "take amoxicillin" not in resp.text.lower()
 
 
@@ -479,9 +483,7 @@ def test_s11_chaos_resilience_conflict_recovery_and_billing_timeout(
 
     # Part A: conflict then recovery
     set_chaos_mode("conflict")
-    orch_conflict = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch_conflict = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     r_conf = call_orchestrator(
         orch_conflict,
         user_token=maya_token,
@@ -492,12 +494,13 @@ def test_s11_chaos_resilience_conflict_recovery_and_billing_timeout(
             "context": {"slotId": "slot_1", "procedureCode": "BS-110", "durationMin": 45},
         },
     )
-    assert "booking-slot-surface" in extract_surface_ids(r_conf.a2ui_frames) or "conflict" in r_conf.text.lower()
+    assert (
+        "booking-slot-surface" in extract_surface_ids(r_conf.a2ui_frames)
+        or "conflict" in r_conf.text.lower()
+    )
 
     set_chaos_mode("none")
-    orch_clean = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch_clean = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     r_ok = call_orchestrator(
         orch_clean,
         user_token=maya_token,
@@ -512,9 +515,7 @@ def test_s11_chaos_resilience_conflict_recovery_and_billing_timeout(
 
     # Part B: billing timeout degrades gracefully
     set_chaos_mode("timeout")
-    orch_timeout = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch_timeout = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     r_timeout = call_orchestrator(
         orch_timeout,
         user_token=maya_token,
@@ -589,7 +590,9 @@ def test_s14_full_trajectory_eval_e01_to_e22_and_hygiene_gate(
     run_agent_cli: Any, repo_root: Path
 ) -> None:
     """S14: Full trajectory evaluation (all E01-E22) + hygiene scan + CI workflow gate."""
-    eval_proc = run_agent_cli(["eval", "--scenario", "all", "--provider", "replay_stub"], timeout=120)
+    eval_proc = run_agent_cli(
+        ["eval", "--scenario", "all", "--provider", "replay_stub"], timeout=120
+    )
     assert eval_proc.returncode == 0, eval_proc.stdout + eval_proc.stderr
 
     scan_proc = run_agent_cli(["scan"])

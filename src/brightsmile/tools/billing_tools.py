@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from google.adk.tools import FunctionTool
@@ -55,6 +55,7 @@ class BillingToolset(BaseDomainToolset):
         )
         if billing_repo is None:
             from pathlib import Path
+
             from brightsmile.config import Settings
             from brightsmile.storage.database import ClinicStorageBundle
 
@@ -275,7 +276,7 @@ class BillingToolset(BaseDomainToolset):
             mode=mode,
             line_items=line_items,
             totals=totals,
-            created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )
         saved = self._billing.save_quote_snapshot(snapshot)
         return saved.model_dump()
@@ -375,9 +376,7 @@ class BillingToolset(BaseDomainToolset):
                     continue
 
             # Current benefit year calculation (both insurance and phase-1 of split_benefit_year)
-            ded_applied = (
-                0 if proc.category in DEDUCTIBLE_WAIVED_CATEGORIES else min(ded_rem, fee)
-            )
+            ded_applied = 0 if proc.category in DEDUCTIBLE_WAIVED_CATEGORIES else min(ded_rem, fee)
             raw_ins = ((fee - ded_applied) * cov_pct + 50) // 100
             if raw_ins > ann_rem:
                 exceeds_annual_max = True

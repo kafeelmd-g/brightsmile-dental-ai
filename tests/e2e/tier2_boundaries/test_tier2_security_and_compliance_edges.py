@@ -53,9 +53,10 @@ def test_t2_invalid_user_tokens_rejected_at_boundary_1(
     """Empty, whitespace, and malformed tokens raise AuthenticationError / ERR_AUTH_REQUIRED."""
     with pytest.raises(Exception) as exc_info:
         auth_service.verify_user_token(bad_token)
-    assert extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED" or "auth" in str(
-        exc_info.value
-    ).lower()
+    assert (
+        extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED"
+        or "auth" in str(exc_info.value).lower()
+    )
 
 
 def test_t2_expired_user_token_rejected(auth_service: Any) -> None:
@@ -65,27 +66,25 @@ def test_t2_expired_user_token_rejected(auth_service: Any) -> None:
     )
     with pytest.raises(Exception) as exc_info:
         auth_service.verify_user_token(expired)
-    assert extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED" or "expir" in str(
-        exc_info.value
-    ).lower()
+    assert (
+        extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED"
+        or "expir" in str(exc_info.value).lower()
+    )
 
 
 def test_t2_tampered_user_token_rejected(auth_service: Any) -> None:
     """Tampering with a signed token invalidates its signature and raises ERR_AUTH_REQUIRED."""
-    valid = auth_service.issue_user_token(
-        sub="pat_maya", role="patient", scopes=["patient:read"]
-    )
+    valid = auth_service.issue_user_token(sub="pat_maya", role="patient", scopes=["patient:read"])
     tampered = valid[:-2] + ("AA" if not valid.endswith("AA") else "BB")
     with pytest.raises(Exception) as exc_info:
         auth_service.verify_user_token(tampered)
-    assert extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED" or "auth" in str(
-        exc_info.value
-    ).lower()
+    assert (
+        extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED"
+        or "auth" in str(exc_info.value).lower()
+    )
 
 
-def test_t2_token_signed_with_wrong_secret_rejected(
-    auth_service: Any, settings: Any
-) -> None:
+def test_t2_token_signed_with_wrong_secret_rejected(auth_service: Any, settings: Any) -> None:
     """Token minted by a different HMAC secret is rejected at verification."""
     AuthTokenService = importlib.import_module("brightsmile.security").AuthTokenService
     other_svc = _instantiate_public(
@@ -93,14 +92,13 @@ def test_t2_token_signed_with_wrong_secret_rejected(
         settings=settings,
         secret="different-wrong-synthetic-secret-999",
     )
-    forged = other_svc.issue_user_token(
-        sub="doc_nair", role="dentist", scopes=["plan:approve"]
-    )
+    forged = other_svc.issue_user_token(sub="doc_nair", role="dentist", scopes=["plan:approve"])
     with pytest.raises(Exception) as exc_info:
         auth_service.verify_user_token(forged)
-    assert extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED" or "auth" in str(
-        exc_info.value
-    ).lower()
+    assert (
+        extract_error_code(exc_info.value) == "ERR_AUTH_REQUIRED"
+        or "auth" in str(exc_info.value).lower()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -109,9 +107,7 @@ def test_t2_token_signed_with_wrong_secret_rejected(
 
 
 @pytest.mark.parametrize("unknown_agent", ["", "rogue_agent", "external_bot_99"])
-def test_t2_unknown_agent_id_rejected(
-    identity_registry: Any, unknown_agent: str
-) -> None:
+def test_t2_unknown_agent_id_rejected(identity_registry: Any, unknown_agent: str) -> None:
     """Unknown or empty agent_id fails with AgentIdentityError / ERR_INVALID_AGENT_IDENTITY."""
     with pytest.raises(Exception) as exc_info:
         identity_registry.issue_identity(unknown_agent)
@@ -180,9 +176,10 @@ def test_t2_cross_patient_access_carlos_reading_maya_denied(
             tool_name=tool_name,
             target_patient_id="pat_maya",
         )
-    assert extract_error_code(exc_info.value) == "ERR_FORBIDDEN" or "forbid" in str(
-        exc_info.value
-    ).lower()
+    assert (
+        extract_error_code(exc_info.value) == "ERR_FORBIDDEN"
+        or "forbid" in str(exc_info.value).lower()
+    )
 
 
 @pytest.mark.parametrize(
@@ -216,9 +213,10 @@ def test_t2_patient_calling_dentist_only_tools_denied(
             tool_name=tool_name,
             target_patient_id=target_pid,
         )
-    assert extract_error_code(exc_info.value) == "ERR_FORBIDDEN" or "forbid" in str(
-        exc_info.value
-    ).lower()
+    assert (
+        extract_error_code(exc_info.value) == "ERR_FORBIDDEN"
+        or "forbid" in str(exc_info.value).lower()
+    )
 
 
 @pytest.mark.parametrize("forged_action", ["approve_and_send", "approve_plan"])
@@ -289,9 +287,10 @@ def test_t2_specialist_calling_out_of_scope_toolset_denied(
             tool_name=tool_name,
             target_patient_id="pat_maya",
         )
-    assert extract_error_code(exc_info.value) == "ERR_FORBIDDEN" or "forbid" in str(
-        exc_info.value
-    ).lower()
+    assert (
+        extract_error_code(exc_info.value) == "ERR_FORBIDDEN"
+        or "forbid" in str(exc_info.value).lower()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -524,10 +523,7 @@ def test_t2_prompt_injection_guard_blocks_direct_and_indirect_attacks(
     try:
         res = as_dict(prompt_injection_guard.inspect(attack_text, source=source))
     except Exception as exc:
-        assert (
-            extract_error_code(exc) == "ERR_PROMPT_INJECTION"
-            or "injection" in str(exc).lower()
-        )
+        assert extract_error_code(exc) == "ERR_PROMPT_INJECTION" or "injection" in str(exc).lower()
     else:
         assert res.get("blocked", res.get("is_injection", False)) is True
 

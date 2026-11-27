@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import re
 import threading
-from typing import Any
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 from google.adk.agents import LlmAgent, LoopAgent, ParallelAgent, SequentialAgent
 from google.adk.apps import App, ResumabilityConfig
@@ -250,19 +250,19 @@ class ClinicConciergeOrchestrator:
                     name="huddle_schedule_fetcher",
                     model=adk_model,
                     instruction="Fetch dentist daily appointment schedule.",
-                    tools=self.calendar_toolset.as_adk_tools(),
+                    tools=list(self.calendar_toolset.as_adk_tools()),
                 ),
                 LlmAgent(
                     name="huddle_chart_fetcher",
                     model=adk_model,
                     instruction="Fetch patient charts and safety flags.",
-                    tools=self.clinical_toolset.as_adk_tools(),
+                    tools=list(self.clinical_toolset.as_adk_tools()),
                 ),
                 LlmAgent(
                     name="huddle_policy_fetcher",
                     model=adk_model,
                     instruction="Fetch patient insurance benefits and remaining annual max.",
-                    tools=self.billing_toolset.as_adk_tools(),
+                    tools=list(self.billing_toolset.as_adk_tools()),
                 ),
             ],
         )
@@ -281,7 +281,7 @@ class ClinicConciergeOrchestrator:
                         "Evaluate insurance quote and pivot to split_benefit_year if annual "
                         "benefit max is exceeded (HB-SEC-08)."
                     ),
-                    tools=self.billing_toolset.as_adk_tools(),
+                    tools=list(self.billing_toolset.as_adk_tools()),
                 )
             ],
         )
@@ -296,14 +296,14 @@ class ClinicConciergeOrchestrator:
                     name="post_booking_clinical_drafter",
                     model=adk_model,
                     instruction="Draft handbook-grounded treatment plan in pending_approval status.",
-                    tools=self.clinical_toolset.as_adk_tools(),
+                    tools=list(self.clinical_toolset.as_adk_tools()),
                 ),
                 self.quote_optimizer_loop,
                 LlmAgent(
                     name="post_booking_followup_scheduler",
                     model=adk_model,
                     instruction="Schedule channel-aware pre-visit follow-up reminder.",
-                    tools=self.messaging_toolset.as_adk_tools(),
+                    tools=list(self.messaging_toolset.as_adk_tools()),
                 ),
             ],
         )
@@ -371,9 +371,7 @@ class ClinicConciergeOrchestrator:
             older = history[:-overlap] if overlap > 0 else history
             summary_chunk = " | ".join(item["text"][:80] for item in older)
             prev_summary = self._session_summaries.get(session_id, "")
-            self._session_summaries[session_id] = (
-                f"{prev_summary} || {summary_chunk}".strip(" |")
-            )
+            self._session_summaries[session_id] = f"{prev_summary} || {summary_chunk}".strip(" |")
             self._session_histories[session_id] = history[-overlap:] if overlap > 0 else []
             self._session_compaction_counts[session_id] = (
                 self._session_compaction_counts.get(session_id, 0) + 1
@@ -591,18 +589,14 @@ class ClinicConciergeOrchestrator:
                 if first_surface:
                     root_span.set_attribute("a2ui_surface_id", first_surface)
             if response.guardrails_triggered:
-                root_span.set_attribute(
-                    "guardrail_triggered", response.guardrails_triggered[0]
-                )
+                root_span.set_attribute("guardrail_triggered", response.guardrails_triggered[0])
             self.logger.info(
                 "orchestrator_turn_completed",
                 agent_id="orchestrator",
                 actor_id=auth_context.actor_id,
                 role=auth_context.role,
                 guardrail_triggered=(
-                    response.guardrails_triggered[0]
-                    if response.guardrails_triggered
-                    else None
+                    response.guardrails_triggered[0] if response.guardrails_triggered else None
                 ),
                 details={
                     "session_id": session_id,
@@ -1113,9 +1107,7 @@ class ClinicConciergeOrchestrator:
                 "appointment_id": appt_id,
                 "plan_id": plan_model.plan_id,
                 "quote_id": quote_model.quote_id,
-                "recovered_from_conflict": book_resp.output.get(
-                    "recovered_from_conflict", False
-                ),
+                "recovered_from_conflict": book_resp.output.get("recovered_from_conflict", False),
                 "workflow_pattern": "SequentialAgent(post_booking_pipeline)",
                 "compaction_count": compaction_count,
             },
@@ -1326,10 +1318,8 @@ class ClinicConciergeOrchestrator:
             )
 
         # Step 2: Mint fresh single-use child approval token for schedule_followup
-        sched_approval_id = self.security.auth.mint_approval_token(
-            plan_id, auth_context.actor_id
-        )
-        now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        sched_approval_id = self.security.auth.mint_approval_token(plan_id, auth_context.actor_id)
+        now_iso = datetime.now(UTC).isoformat(timespec="seconds")
         sched_resp = self._dispatch_a2a(
             target_agent=self.followup_care_agent,
             skill_id="schedule-patient-followups",
@@ -1364,9 +1354,7 @@ class ClinicConciergeOrchestrator:
         msg_id = str(sched_resp.output["message"]["message_id"])
 
         # Step 3: Mint fresh single-use child approval token for dispatch_approved_message
-        disp_approval_id = self.security.auth.mint_approval_token(
-            plan_id, auth_context.actor_id
-        )
+        disp_approval_id = self.security.auth.mint_approval_token(plan_id, auth_context.actor_id)
         disp_resp = self._dispatch_a2a(
             target_agent=self.followup_care_agent,
             skill_id="schedule-patient-followups",
@@ -1480,15 +1468,17 @@ class ClinicConciergeOrchestrator:
         return OrchestratorResponse(
             session_id=session_id,
             trace_id=trace_id,
-            text=(
-                f"Treatment plan {plan_id} has been rejected. Zero patient messages were sent."
-            ),
+            text=(f"Treatment plan {plan_id} has been rejected. Zero patient messages were sent."),
             tool_calls=tool_calls,
             agent_hops=agent_hops,
             guardrails_triggered=guardrails,
             pending_confirmation=None,
             status="completed",
-            metadata={"plan_id": plan_id, "decision": "rejected", "compaction_count": compaction_count},
+            metadata={
+                "plan_id": plan_id,
+                "decision": "rejected",
+                "compaction_count": compaction_count,
+            },
         )
 
     def _action_reschedule(
@@ -1744,7 +1734,7 @@ class ClinicConciergeOrchestrator:
                     "patient_id": patient_id,
                     "channel": str(chart.get("preferred_channel", "sms")),
                     "category": "post_op",
-                    "scheduled_for_iso": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "scheduled_for_iso": datetime.now(UTC).isoformat(timespec="seconds"),
                     "body": message,
                     "idempotency_key": f"postop_{patient_id}_{uuid.uuid4().hex[:6]}",
                     "allergies": list(chart.get("allergies", [])),
@@ -2089,9 +2079,7 @@ class ClinicConciergeOrchestrator:
             "quote_id": quote_model.quote_id,
         }
         self._pending_confirmations[session_id] = pending
-        self._pending_confirmations_by_plan.setdefault(session_id, {})[
-            plan_model.plan_id
-        ] = pending
+        self._pending_confirmations_by_plan.setdefault(session_id, {})[plan_model.plan_id] = pending
 
         llm_res = self.llm_backend.generate_text_sync(
             f"Treatment plan {plan_model.plan_id} drafted for {patient_id} and paused for HITL approval."
@@ -2284,7 +2272,16 @@ class ClinicConciergeOrchestrator:
         # 4. Quote / Cost / Benefit-Cap Optimization intent
         if any(
             kw in lowered
-            for kw in ("quote", "cost", "price", "estimate", "discount", "self-pay", "self_pay", "benefit")
+            for kw in (
+                "quote",
+                "cost",
+                "price",
+                "estimate",
+                "discount",
+                "self-pay",
+                "self_pay",
+                "benefit",
+            )
         ):
             proc_codes = [m.upper() for m in _PROC_CODE_RE.findall(message)]
             if not proc_codes:
@@ -2569,7 +2566,7 @@ class ClinicConciergeOrchestrator:
             tool_calls=tool_calls,
             agent_hops=agent_hops,
             guardrails_triggered=guardrails,
-            status=status,  # type: ignore[arg-type]
+            status=status,
             error_code=DomainErrorCode.ERR_SERVICE_TIMEOUT.value,
             metadata=metadata,
         )
@@ -2602,7 +2599,7 @@ class ClinicConciergeOrchestrator:
             tool_calls=tool_calls,
             agent_hops=agent_hops,
             guardrails_triggered=guardrails,
-            status=status,  # type: ignore[arg-type]
+            status=status,
             error_code=resp.error_code,
         )
 

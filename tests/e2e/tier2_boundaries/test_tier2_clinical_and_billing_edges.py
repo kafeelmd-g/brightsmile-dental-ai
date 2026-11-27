@@ -596,11 +596,7 @@ def test_t2_allergy_contraindication_blocks_penicillin_variants_for_maya(
 ) -> None:
     """AllergySafetyGuard blocks Penicillin/Amoxicillin variants case-insensitively for pat_maya."""
     try:
-        res = as_dict(
-            allergy_safety_guard.check_text(
-                care_text, allergies=["Penicillin", "Latex"]
-            )
-        )
+        res = as_dict(allergy_safety_guard.check_text(care_text, allergies=["Penicillin", "Latex"]))
     except Exception as exc:
         assert (
             extract_error_code(exc) == "ERR_ALLERGY_CONTRAINDICATION"

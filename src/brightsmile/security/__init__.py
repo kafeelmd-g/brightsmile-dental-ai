@@ -18,17 +18,17 @@ from brightsmile.security.pii import PIIRedactor
 from brightsmile.security.rbac import TOOL_ACL_MATRIX, RBACAuthorizer, ToolACLRule
 
 __all__ = [
+    "DEFAULT_AGENT_SPECS",
+    "TOOL_ACL_MATRIX",
     "AgentIdentityRegistry",
     "AgentSpec",
     "AllergySafetyGuard",
     "AuthTokenService",
-    "DEFAULT_AGENT_SPECS",
     "EmergencyRedFlagDetector",
     "PIIRedactor",
     "PromptInjectionGuard",
     "RBACAuthorizer",
     "RedFlagResult",
     "SecurityGuardrailSuite",
-    "TOOL_ACL_MATRIX",
     "ToolACLRule",
 ]

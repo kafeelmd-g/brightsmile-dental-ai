@@ -61,7 +61,9 @@ class TestClinicSeederAndStorage:
         cal = seeded_storage.calendar
         # Seeded apt_seed_001 is doc_nair / chair_1 11:30-12:15
         assert cal.has_conflict("doc_nair", "chair_4", "2026-12-03T11:45:00", "2026-12-03T12:30:00")
-        assert cal.has_conflict("doc_okafor", "chair_1", "2026-12-03T11:30:00", "2026-12-03T12:00:00")
+        assert cal.has_conflict(
+            "doc_okafor", "chair_1", "2026-12-03T11:30:00", "2026-12-03T12:00:00"
+        )
         # Adjacent non-overlapping slot is allowed
         assert not cal.has_conflict(
             "doc_nair", "chair_1", "2026-12-03T12:15:00", "2026-12-03T13:00:00"

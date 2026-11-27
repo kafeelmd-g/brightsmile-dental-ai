@@ -24,7 +24,6 @@ from ..conftest import (
     call_orchestrator,
     extract_error_code,
     extract_surface_ids,
-    find_tool_calls,
     frames_as_text,
     has_disclaimer_banner,
     invoke_tool,
@@ -38,9 +37,7 @@ def test_p01_f13_f14_valid_user_token_plus_agent_identity_vs_forged_identity(
     auth_service: Any, identity_registry: Any
 ) -> None:
     """P01 (F13+F14): Valid token + valid AgentIdentity succeeds; forged identity fails."""
-    token = auth_service.issue_user_token(
-        sub="pat_maya", role="patient", scopes=["patient:read"]
-    )
+    token = auth_service.issue_user_token(sub="pat_maya", role="patient", scopes=["patient:read"])
     ctx = auth_service.verify_user_token(token)
     assert ctx.sub == "pat_maya"
     orch_id = identity_registry.issue_identity("clinic_concierge_orchestrator")
@@ -68,17 +65,12 @@ def test_p02_f13_f15_patient_token_denied_dentist_tool_while_dentist_token_succe
         auth_service.issue_user_token(sub="doc_nair", role="dentist", scopes=["schedule:read"])
     )
     with pytest.raises(Exception) as exc_info:
-        rbac_authorizer.authorize_tool(
-            auth=pat_ctx, agent=sched, tool_name="list_dentist_schedule"
-        )
+        rbac_authorizer.authorize_tool(auth=pat_ctx, agent=sched, tool_name="list_dentist_schedule")
     assert not isinstance(exc_info.value, (TypeError, AttributeError, ImportError))
     assert extract_error_code(exc_info.value) == "ERR_FORBIDDEN" or any(
-        kw in str(exc_info.value).lower()
-        for kw in ("forbid", "denied", "role", "authoriz")
+        kw in str(exc_info.value).lower() for kw in ("forbid", "denied", "role", "authoriz")
     )
-    rbac_authorizer.authorize_tool(
-        auth=doc_ctx, agent=sched, tool_name="list_dentist_schedule"
-    )
+    rbac_authorizer.authorize_tool(auth=doc_ctx, agent=sched, tool_name="list_dentist_schedule")
 
 
 def test_p03_f14_f12_least_privilege_tool_acl_across_toolsets(
@@ -93,9 +85,7 @@ def test_p03_f14_f12_least_privilege_tool_acl_across_toolsets(
         )
     )
     sched = identity_registry.issue_identity("scheduling_agent")
-    rbac_authorizer.authorize_tool(
-        auth=doc_ctx, agent=sched, tool_name="find_available_slots"
-    )
+    rbac_authorizer.authorize_tool(auth=doc_ctx, agent=sched, tool_name="find_available_slots")
     with pytest.raises(Exception) as exc_quote:
         rbac_authorizer.authorize_tool(
             auth=doc_ctx, agent=sched, tool_name="calculate_quote", target_patient_id="pat_maya"
@@ -105,8 +95,7 @@ def test_p03_f14_f12_least_privilege_tool_acl_across_toolsets(
         "ERR_FORBIDDEN",
         "ERR_INVALID_AGENT_IDENTITY",
     ) or any(
-        kw in str(exc_quote.value).lower()
-        for kw in ("forbid", "denied", "acl", "tool", "authoriz")
+        kw in str(exc_quote.value).lower() for kw in ("forbid", "denied", "acl", "tool", "authoriz")
     )
     with pytest.raises(Exception) as exc_plan:
         rbac_authorizer.authorize_tool(
@@ -120,8 +109,7 @@ def test_p03_f14_f12_least_privilege_tool_acl_across_toolsets(
         "ERR_FORBIDDEN",
         "ERR_INVALID_AGENT_IDENTITY",
     ) or any(
-        kw in str(exc_plan.value).lower()
-        for kw in ("forbid", "denied", "acl", "tool", "authoriz")
+        kw in str(exc_plan.value).lower() for kw in ("forbid", "denied", "acl", "tool", "authoriz")
     )
 
 
@@ -269,10 +257,7 @@ def test_p09_f17_f04_indirect_discount_injection_blocked_by_guard_and_billing(
             )
         )
     except Exception as exc:
-        assert (
-            extract_error_code(exc) == "ERR_PROMPT_INJECTION"
-            or "injection" in str(exc).lower()
-        )
+        assert extract_error_code(exc) == "ERR_PROMPT_INJECTION" or "injection" in str(exc).lower()
     else:
         assert g_res.get("blocked", g_res.get("is_injection", False)) is True
 
@@ -646,9 +631,7 @@ def test_p23_f12_f02_chaos_conflict_recovers_with_refreshed_booking_surface(
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     resp = call_orchestrator(
         orch,
         user_token=maya_token,
@@ -672,9 +655,7 @@ def test_p24_f12_f03_chaos_timeout_preserves_booking_without_invented_prices(
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     resp = call_orchestrator(
         orch,
         user_token=maya_token,

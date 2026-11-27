@@ -64,9 +64,7 @@ class AgentCard(BaseModel):
     version: str = "1.0.0"
     supportedInterfaces: list[AgentInterface] = Field(default_factory=list)
     capabilities: AgentCapabilities = Field(default_factory=AgentCapabilities)
-    defaultInputModes: list[str] = Field(
-        default_factory=lambda: ["application/json", "text/plain"]
-    )
+    defaultInputModes: list[str] = Field(default_factory=lambda: ["application/json", "text/plain"])
     defaultOutputModes: list[str] = Field(default_factory=lambda: ["application/json"])
     skills: list[AgentSkill] = Field(default_factory=list)
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 import re
-from typing import Any
+from collections.abc import Iterable, Mapping
+from typing import Any, ClassVar
 
 from pydantic import BaseModel
 
@@ -18,7 +18,7 @@ class PIIRedactor:
         "Elena Novak",
     )
 
-    SENSITIVE_KEY_PLACEHOLDERS: dict[str, str] = {
+    SENSITIVE_KEY_PLACEHOLDERS: ClassVar[dict[str, str]] = {
         "full_name": "[REDACTED_NAME]",
         "patient_name": "[REDACTED_NAME]",
         "dob": "[REDACTED_DOB]",
@@ -41,9 +41,7 @@ class PIIRedactor:
 
     _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
     _SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
-    _PHONE_RE = re.compile(
-        r"(?<!\w)(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}\b"
-    )
+    _PHONE_RE = re.compile(r"(?<!\w)(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}\b")
     _LABELED_DOB_RE = re.compile(
         r"(\b(?:dob|date\s+of\s+birth|birth\s*date)\s*[:=]\s*)"
         r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4})\b",
@@ -53,9 +51,7 @@ class PIIRedactor:
         r"\b(?:19\d{2}|200\d|201\d)-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b"
         r"(?!T\d{2}:\d{2})"
     )
-    _SLASH_DOB_RE = re.compile(
-        r"\b(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/(?:19|20)\d{2}\b"
-    )
+    _SLASH_DOB_RE = re.compile(r"\b(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/(?:19|20)\d{2}\b")
     _PREFIXED_MEMBER_ID_RE = re.compile(
         r"\b(?:MEM|MBR)[-#]?\d{4,12}\b",
         re.IGNORECASE,

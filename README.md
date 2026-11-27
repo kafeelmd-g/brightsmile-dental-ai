@@ -18,28 +18,39 @@
 - **ADK Workflows, Memory & Observability**: `ParallelAgent`, `SequentialAgent`, `LoopAgent`, resumable HITL confirmation, event compaction, ADK `MemoryService` / Vertex AI Memory Bank adapter, and OpenTelemetry tracing (`logs/traces.jsonl`).
 - **Unified `agent-cli` & Gemini Enterprise Packaging**: Single CLI entrypoint for running flows, managing memory, executing tests and total trajectory evaluations (`E01`–`E22`), scanning synthetic hygiene, and validating/preparing Gemini Enterprise deployment manifests.
 
-## Quickstart (Keyless Mode)
+## Quickstart (Make + uv, Keyless Mode)
 
 ```bash
-uv venv --python python3 .venv
-source .venv/bin/activate
-uv pip install -e ".[dev]"
+# 1. Install dependencies with uv
+make install
 
-# Run TDD unit & integration tests (keyless)
-agent-cli test
+# 2. Run TDD unit, integration, adversarial & hygiene tests (keyless)
+make test
 
-# Run total trajectory evaluations across E01–E22 (keyless)
-agent-cli eval --scenario all
+# 3. Run opaque-box E2E tests (Tiers 1-4)
+make test-e2e
 
-# Execute a single Patient Concierge turn (keyless replay mode)
-agent-cli run --persona patient --actor pat_maya \
+# 4. Run total trajectory evaluations across E01-E22 (keyless)
+make eval
+
+# 5. Try local Patient Concierge and Dentist Copilot demos (keyless)
+make demo-patient
+make demo-dentist
+
+# 6. Validate Gemini Enterprise manifests offline & run synthetic hygiene scan
+make deploy-validate
+make scan
+```
+
+Or invoke `uv run agent-cli` directly:
+
+```bash
+uv run agent-cli test
+uv run agent-cli eval --scenario all --provider replay_stub
+uv run agent-cli run --persona patient --actor pat_maya \
   --message "I have cold sensitivity on my lower right molar, can I book Thursday morning?"
-
-# Validate Gemini Enterprise deployment manifests offline
-agent-cli deploy validate
-
-# Run repository synthetic hygiene scan
-agent-cli scan
+uv run agent-cli deploy validate
+uv run agent-cli scan
 ```
 
 ## Live Gemini Opt-In

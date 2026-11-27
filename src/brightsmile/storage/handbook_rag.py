@@ -128,10 +128,7 @@ class HandbookRAGService:
 
     def list_toc(self) -> list[dict[str, str]]:
         """Return ordered table of contents for all loaded handbook sections."""
-        return [
-            {"section_id": doc.section_id, "title": doc.title}
-            for doc in self._documents
-        ]
+        return [{"section_id": doc.section_id, "title": doc.title} for doc in self._documents]
 
     def valid_section_ids(self) -> set[str]:
         """Return set of all valid loaded HB-SEC-xx section identifiers."""

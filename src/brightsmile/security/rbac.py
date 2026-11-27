@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import time
+from dataclasses import dataclass
 
 from brightsmile.models.auth import (
     AgentIdentity,
@@ -203,13 +203,16 @@ class RBACAuthorizer:
             )
 
         # 6. Strict patient ownership check (fail-closed)
-        if rule.require_patient_ownership and auth.role == "patient":
-            if not target_patient_id or target_patient_id != auth.actor_id:
-                raise AuthorizationError(
-                    f"Patient '{auth.actor_id}' is not authorized to access patient '{target_patient_id}'.",
-                    {
-                        "actor_id": auth.actor_id,
-                        "target_patient_id": target_patient_id,
-                        "tool_name": tool_name,
-                    },
-                )
+        if (
+            rule.require_patient_ownership
+            and auth.role == "patient"
+            and (not target_patient_id or target_patient_id != auth.actor_id)
+        ):
+            raise AuthorizationError(
+                f"Patient '{auth.actor_id}' is not authorized to access patient '{target_patient_id}'.",
+                {
+                    "actor_id": auth.actor_id,
+                    "target_patient_id": target_patient_id,
+                    "tool_name": tool_name,
+                },
+            )

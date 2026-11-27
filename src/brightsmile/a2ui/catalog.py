@@ -166,9 +166,7 @@ class BrightSmileCatalog:
     """Registry of allowed A2UI v1.0 basic and BrightSmile custom components."""
 
     def __init__(self, entries: tuple[ComponentCatalogEntry, ...] = _DEFAULT_ENTRIES) -> None:
-        self._entries: dict[str, ComponentCatalogEntry] = {
-            entry.name: entry for entry in entries
-        }
+        self._entries: dict[str, ComponentCatalogEntry] = {entry.name: entry for entry in entries}
 
     def is_registered(self, component_name: str) -> bool:
         """Return True if component_name exists in the BrightSmile A2UI catalog."""

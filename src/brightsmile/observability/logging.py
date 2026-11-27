@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sys
 import threading
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal, TextIO
 
 from opentelemetry import trace
@@ -111,7 +111,7 @@ class StructuredLogger:
         if extra:
             merged_details.update(extra)
         raw_record: dict[str, Any] = {
-            "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "timestamp": datetime.now(UTC).isoformat(timespec="milliseconds"),
             "level": normalized_level,
             "logger": self.name,
             "event": event,
@@ -140,7 +140,7 @@ class StructuredLogger:
             try:
                 self._stream.write(f"{serialized}\n")
                 self._stream.flush()
-            except Exception:  # noqa: BLE001 — fault-tolerant logging
+            except Exception:
                 pass
 
             if self._log_file is not None:
@@ -148,7 +148,7 @@ class StructuredLogger:
                     self._log_file.parent.mkdir(parents=True, exist_ok=True)
                     with self._log_file.open("a", encoding="utf-8") as handle:
                         handle.write(f"{serialized}\n")
-                except Exception:  # noqa: BLE001 — fault-tolerant logging
+                except Exception:
                     pass
 
         return normalized_record

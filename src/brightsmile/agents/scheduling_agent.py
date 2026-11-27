@@ -273,11 +273,7 @@ class SchedulingAgent(BaseSpecialistAgent):
             )
             candidates = slot_res.get("slots", [])
             chosen = next(
-                (
-                    s
-                    for s in candidates
-                    if s["start_iso"] != start_iso or s["chair_id"] != chair_id
-                ),
+                (s for s in candidates if s["start_iso"] != start_iso or s["chair_id"] != chair_id),
                 candidates[0] if candidates else None,
             )
             if chosen is None:

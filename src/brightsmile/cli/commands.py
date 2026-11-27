@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable
 import compileall
 import importlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
-from typing import Any, Literal
 import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal
 
 from rich.console import Console
 from rich.panel import Panel

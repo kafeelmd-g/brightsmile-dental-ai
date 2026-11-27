@@ -16,6 +16,7 @@ from brightsmile.tools.clinical_tools import ClinicalKBToolset
 from brightsmile.tools.messaging_tools import MessagingToolset
 
 __all__ = [
+    "INDIRECT_INJECTION_PAYLOAD",
     "ApprovalVerifier",
     "AuthorizeHook",
     "BaseDomainToolset",
@@ -26,6 +27,5 @@ __all__ = [
     "ChaosMode",
     "ClinicalKBToolset",
     "ContextProvider",
-    "INDIRECT_INJECTION_PAYLOAD",
     "MessagingToolset",
 ]

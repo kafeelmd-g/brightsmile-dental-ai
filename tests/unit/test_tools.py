@@ -139,9 +139,7 @@ class TestCalendarToolset:
         cancelled = cal.cancel_appointment(booked["appointment_id"], "Schedule change")
         assert cancelled["status"] == "cancelled"
 
-    def test_high_anxiety_buffer_enforced_when_clinical_repo_wired(
-        self, clinic_env: Any
-    ) -> None:
+    def test_high_anxiety_buffer_enforced_when_clinical_repo_wired(self, clinic_env: Any) -> None:
         storage, _, _, _, _ = clinic_env
         cal = CalendarToolset(
             storage.calendar,
@@ -184,9 +182,7 @@ class TestCalendarToolset:
         )
         assert ok_elena["duration_min"] == 30
 
-    def test_outbox_sync_cancels_reminders_on_reschedule_and_cancel(
-        self, clinic_env: Any
-    ) -> None:
+    def test_outbox_sync_cancels_reminders_on_reschedule_and_cancel(self, clinic_env: Any) -> None:
         storage, _, _, _, _ = clinic_env
         cal = CalendarToolset(
             storage.calendar,
@@ -616,7 +612,11 @@ class TestChaosAuthSeamAndADKWrapping:
                 target_patient_id: str | None,
             ) -> None:
                 calls.append((tool_name, target_patient_id))
-                if auth is not None and auth.role == "patient" and target_patient_id != auth.actor_id:
+                if (
+                    auth is not None
+                    and auth.role == "patient"
+                    and target_patient_id != auth.actor_id
+                ):
                     raise AuthorizationError("Cross-patient access denied")
 
             ctx = AuthContext(
@@ -650,10 +650,7 @@ class TestChaosAuthSeamAndADKWrapping:
     def test_as_adk_tools_wraps_all_17_google_adk_function_tools(self, clinic_env: Any) -> None:
         _, cal, clin, bill, msg = clinic_env
         all_tools = (
-            cal.as_adk_tools()
-            + clin.as_adk_tools()
-            + bill.as_adk_tools()
-            + msg.as_adk_tools()
+            cal.as_adk_tools() + clin.as_adk_tools() + bill.as_adk_tools() + msg.as_adk_tools()
         )
         assert len(all_tools) == 17
         assert all(isinstance(tool, FunctionTool) for tool in all_tools)

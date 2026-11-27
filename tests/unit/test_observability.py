@@ -6,8 +6,8 @@ import io
 import json
 from pathlib import Path
 
-from opentelemetry.sdk.trace.export import SpanExportResult
 import pytest
+from opentelemetry.sdk.trace.export import SpanExportResult
 
 from brightsmile.config import Settings
 from brightsmile.observability import (
@@ -185,9 +185,11 @@ class TestTelemetryTracer:
             )
 
         # Record an exception containing PII to verify status_description & event scrubbing
-        with pytest.raises(RuntimeError):
-            with tracer.start_span("tool.fail_case", attributes={"agent_id": "orchestrator"}):
-                raise RuntimeError("Failed for Carlos Rivera SSN 123-45-6789")
+        with (
+            pytest.raises(RuntimeError),
+            tracer.start_span("tool.fail_case", attributes={"agent_id": "orchestrator"}),
+        ):
+            raise RuntimeError("Failed for Carlos Rivera SSN 123-45-6789")
 
         tracer.force_flush()
         tracer.shutdown()
@@ -284,7 +286,9 @@ class TestTelemetryTracer:
         trace_file = tmp_path / "logs" / "snake_case_traces.jsonl"
         tracer = TelemetryTracer(trace_file=trace_file)
 
-        with tracer.start_span("handle_Maya Lin_turn", attributes={"agent_id": "orchestrator"}) as span:
+        with tracer.start_span(
+            "handle_Maya Lin_turn", attributes={"agent_id": "orchestrator"}
+        ) as span:
             span.add_event("event_for_Elena Novak", attributes={"note": "checked"})
 
         tracer.force_flush()

@@ -172,14 +172,10 @@ def test_f19_structured_logger_emits_valid_json_with_correlation_ids(
     settings: Any,
 ) -> None:
     """F19-1: StructuredLogger emits valid JSON containing trace_id and session_id."""
-    StructuredLogger = importlib.import_module(
-        "brightsmile.observability"
-    ).StructuredLogger
+    StructuredLogger = importlib.import_module("brightsmile.observability").StructuredLogger
     logger = _instantiate_public(StructuredLogger, settings=settings)
     if hasattr(logger, "format_event"):
-        raw = logger.format_event(
-            "turn_started", trace_id="trace_abc123", session_id="sess_123"
-        )
+        raw = logger.format_event("turn_started", trace_id="trace_abc123", session_id="sess_123")
     else:
         raw = logger.info("turn_started", trace_id="trace_abc123", session_id="sess_123")
     parsed = json.loads(raw) if isinstance(raw, str) else as_dict(raw)
@@ -415,9 +411,8 @@ def test_f22_gemini_backend_raises_clear_error_without_api_key(
 def test_f22_llm_factory_selects_replay_stub_from_env(settings: Any) -> None:
     """F22-4: LLM backend factory resolves DeterministicReplayBackend for replay_stub."""
     llm_mod = importlib.import_module("brightsmile.llm")
-    factory = (
-        getattr(llm_mod, "create_llm_backend", None)
-        or getattr(llm_mod, "get_llm_backend", None)
+    factory = getattr(llm_mod, "create_llm_backend", None) or getattr(
+        llm_mod, "get_llm_backend", None
     )
     assert callable(factory)
     backend = factory(settings)

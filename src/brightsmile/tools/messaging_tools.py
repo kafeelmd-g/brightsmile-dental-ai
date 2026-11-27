@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from google.adk.tools import FunctionTool
@@ -93,7 +93,7 @@ class MessagingToolset(BaseDomainToolset):
                     {"patient_id": patient_id, "category": category},
                 )
 
-        resolved_scheduled_iso = scheduled_for_iso or datetime.now(timezone.utc).isoformat(
+        resolved_scheduled_iso = scheduled_for_iso or datetime.now(UTC).isoformat(
             timespec="seconds"
         )
         resolved_idempotency = idempotency_key or f"msg_{patient_id}_{uuid.uuid4().hex[:8]}"
@@ -174,16 +174,16 @@ class MessagingToolset(BaseDomainToolset):
 
         subject_id = existing.plan_id or existing.message_id
         dentist_id = resolved_auth.actor_id if resolved_auth else ""
-        if not self._verify_approval(approval_id, subject_id, dentist_id):
+        if approval_id is None or not self._verify_approval(approval_id, subject_id, dentist_id):
             raise DomainToolError(
                 DomainErrorCode.ERR_APPROVAL_REQUIRED,
                 f"Valid dentist approval_id is required to dispatch message '{message_id}'.",
                 {"message_id": message_id},
             )
 
-        sent = self._messaging.mark_sent(message_id, approval_id)
+        sent = self._messaging.mark_sent(existing.message_id, approval_id)
         result = sent.model_dump()
-        result["sent_at_iso"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        result["sent_at_iso"] = datetime.now(UTC).isoformat(timespec="seconds")
         return result
 
     def list_patient_messages(
@@ -273,9 +273,7 @@ class MessagingToolset(BaseDomainToolset):
 
         def dispatch_approved_message(message_id: str, approval_id: str) -> dict[str, Any]:
             """Dispatch an approved follow-up message immediately."""
-            return self.dispatch_approved_message(
-                message_id=message_id, approval_id=approval_id
-            )
+            return self.dispatch_approved_message(message_id=message_id, approval_id=approval_id)
 
         def list_patient_messages(patient_id: str) -> dict[str, Any]:
             """List all follow-up messages for a patient."""

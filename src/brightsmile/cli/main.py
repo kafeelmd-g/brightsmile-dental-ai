@@ -42,6 +42,10 @@ def get_controller() -> AgentCLIController:
 
 @app.command("run")
 def run_command(
+    message: Annotated[
+        str,
+        typer.Option("--message", help="User message to send to the clinic orchestrator."),
+    ],
     persona: Annotated[
         Persona,
         typer.Option("--persona", help="Active persona: 'patient' or 'dentist'."),
@@ -50,10 +54,6 @@ def run_command(
         str,
         typer.Option("--actor", help="Synthetic actor ID (e.g., pat_maya or doc_nair)."),
     ] = "pat_maya",
-    message: Annotated[
-        str,
-        typer.Option("--message", help="User message to send to the clinic orchestrator."),
-    ] = ...,
     provider: Annotated[
         LLMProvider | None,
         typer.Option("--provider", help="LLM provider override: 'replay_stub' or 'gemini'."),

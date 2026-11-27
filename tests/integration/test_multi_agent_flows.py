@@ -554,9 +554,10 @@ def test_prompt_injection_and_chaos_recovery_modes(tmp_path: Path) -> None:
         )
         assert booked.status == "completed"
         assert booked.metadata["recovered_from_conflict"] is True
-        assert orch_conflict.storage.calendar.get_appointment(
-            booked.metadata["appointment_id"]
-        ) is not None
+        assert (
+            orch_conflict.storage.calendar.get_appointment(booked.metadata["appointment_id"])
+            is not None
+        )
     finally:
         orch_conflict.close()
 

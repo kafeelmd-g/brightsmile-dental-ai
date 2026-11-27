@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
-import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, computed_field
@@ -38,7 +38,7 @@ class HygieneScanReport(BaseModel):
     findings: list[HygieneFinding] = Field(default_factory=list)
     passed: bool
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def violations(self) -> list[HygieneFinding]:
         """Alias for findings."""
@@ -104,9 +104,7 @@ class SyntheticHygieneScanner:
         }
     )
 
-    _TEST_DUMMY_SSNS: frozenset[str] = frozenset(
-        {"123-" + "45-6789", "000-" + "00-0000"}
-    )
+    _TEST_DUMMY_SSNS: frozenset[str] = frozenset({"123-" + "45-6789", "000-" + "00-0000"})
 
     _GEMINI_KEY_PLACEHOLDERS: frozenset[str] = frozenset(
         {

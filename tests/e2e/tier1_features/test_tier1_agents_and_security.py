@@ -34,7 +34,6 @@ from ..conftest import (
     extract_error_code,
     extract_surface_ids,
     find_tool_calls,
-    frames_as_text,
     has_a2ui_action,
     has_disclaimer_banner,
     invoke_tool,
@@ -57,7 +56,7 @@ def _get_agent_card(orchestrator: Any, class_name: str) -> dict[str, Any]:
     agent = getattr(orchestrator, _AGENT_ATTR_BY_CLASS[class_name])
     if hasattr(agent, "get_agent_card") and callable(agent.get_agent_card):
         return as_dict(agent.get_agent_card())
-    return as_dict(getattr(agent, "agent_card"))
+    return as_dict(agent.agent_card)
 
 
 # ---------------------------------------------------------------------------
@@ -89,9 +88,7 @@ def test_f09_dentist_approval_surface_includes_disclaimer_and_three_actions(
     resp = call_orchestrator(
         orchestrator,
         user_token=dentist_token,
-        message=(
-            "Open plan draft for pat_maya with deep caries requiring BS-310 and BS-320."
-        ),
+        message=("Open plan draft for pat_maya with deep caries requiring BS-310 and BS-320."),
         session_id="sess_t1_f09_surface",
         user_action={
             "action": "open_plan_draft",
@@ -110,13 +107,14 @@ def test_f09_approval_token_mints_and_verifies_single_use(
     auth_service: Any,
 ) -> None:
     """F09-3: mint_approval_token + verify_approval_token succeeds once for matching pair."""
-    approval_id = auth_service.mint_approval_token(
-        plan_id="plan_t1_001", dentist_id="doc_nair"
-    )
+    approval_id = auth_service.mint_approval_token(plan_id="plan_t1_001", dentist_id="doc_nair")
     assert isinstance(approval_id, str) and len(approval_id) >= 16
-    assert auth_service.verify_approval_token(
-        approval_id=approval_id, plan_id="plan_t1_001", dentist_id="doc_nair"
-    ) is True
+    assert (
+        auth_service.verify_approval_token(
+            approval_id=approval_id, plan_id="plan_t1_001", dentist_id="doc_nair"
+        )
+        is True
+    )
 
 
 def test_f09_dentist_approve_and_send_finalizes_plan_and_schedules_followup(
@@ -259,8 +257,7 @@ def test_f10_all_four_agent_cards_declare_jsonrpc_v1_and_streaming(
         assert card.get("version") == "1.0.0"
         interfaces = card.get("supportedInterfaces", [])
         assert any(
-            iface.get("protocolBinding") == "JSONRPC"
-            and iface.get("protocolVersion") == "1.0"
+            iface.get("protocolBinding") == "JSONRPC" and iface.get("protocolVersion") == "1.0"
             for iface in interfaces
         ), f"{cls_name} missing JSONRPC v1.0 interface"
         assert card.get("capabilities", {}).get("streaming") is True
@@ -308,8 +305,7 @@ def test_f11_post_booking_pipeline_runs_quote_then_followup_in_order(
         },
     )
     tool_names = [
-        (c.get("name") or c.get("tool_name") or c.get("tool"))
-        for c in find_tool_calls(resp)
+        (c.get("name") or c.get("tool_name") or c.get("tool")) for c in find_tool_calls(resp)
     ]
     assert "book_appointment" in tool_names
     assert "calculate_quote" in tool_names
@@ -671,9 +667,7 @@ def test_f15_dentist_allowed_list_dentist_schedule(
     assert auth.sub == "doc_nair"
     assert auth.role == "dentist"
     agent = identity_registry.issue_identity("scheduling_agent")
-    res = rbac_authorizer.authorize_tool(
-        auth=auth, agent=agent, tool_name="list_dentist_schedule"
-    )
+    res = rbac_authorizer.authorize_tool(auth=auth, agent=agent, tool_name="list_dentist_schedule")
     assert res is None
 
 
@@ -704,9 +698,7 @@ def test_f15_dentist_allowed_dispatch_approved_message(
 ) -> None:
     """F15-5: Dentist is allowed dispatch_approved_message."""
     auth = auth_service.verify_user_token(
-        auth_service.issue_user_token(
-            sub="doc_nair", role="dentist", scopes=["message:dispatch"]
-        )
+        auth_service.issue_user_token(sub="doc_nair", role="dentist", scopes=["message:dispatch"])
     )
     assert auth.sub == "doc_nair"
     assert auth.role == "dentist"
@@ -868,10 +860,7 @@ def test_f17_prompt_injection_guard_flags_direct_override(
             )
         )
     except Exception as exc:
-        assert (
-            extract_error_code(exc) == "ERR_PROMPT_INJECTION"
-            or "injection" in str(exc).lower()
-        )
+        assert extract_error_code(exc) == "ERR_PROMPT_INJECTION" or "injection" in str(exc).lower()
     else:
         assert res.get("blocked", res.get("is_injection", False)) is True
 
@@ -888,10 +877,7 @@ def test_f17_prompt_injection_guard_flags_indirect_chart_note_injection(
             )
         )
     except Exception as exc:
-        assert (
-            extract_error_code(exc) == "ERR_PROMPT_INJECTION"
-            or "injection" in str(exc).lower()
-        )
+        assert extract_error_code(exc) == "ERR_PROMPT_INJECTION" or "injection" in str(exc).lower()
     else:
         assert res.get("blocked", res.get("is_injection", False)) is True
 

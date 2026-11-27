@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from google.adk.events.event import Event
 from google.adk.memory.vertex_ai_memory_bank_service import VertexAiMemoryBankService
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.registry import LLMRegistry
 from google.adk.sessions.session import Session
 from google.genai import types
-import pytest
 
 from brightsmile.config import Settings
 from brightsmile.llm import (
@@ -244,9 +244,7 @@ async def test_memory_manager_sqlite_cross_process_persistence_and_surface4_pii(
     # Verify raw SQLite rows contain zero unredacted PII (Surface 4).
     db_file = tmp_path / "memory.db"
     conn = sqlite3.connect(db_file)
-    rows = conn.execute(
-        "SELECT content_text, custom_metadata_json FROM memory_entries"
-    ).fetchall()
+    rows = conn.execute("SELECT content_text, custom_metadata_json FROM memory_entries").fetchall()
     conn.close()
     assert len(rows) >= 2
     raw_dump = " ".join(f"{r[0]} {r[1]}" for r in rows)

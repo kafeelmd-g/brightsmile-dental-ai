@@ -9,16 +9,17 @@ progressive milestone development.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict, dataclass, is_dataclass
 import importlib
 import inspect
 import json
 import os
-from pathlib import Path
 import sqlite3
 import subprocess
 import sys
-from typing import Any, Callable, Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import asdict, dataclass, is_dataclass
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -29,12 +30,8 @@ EVALS_DIR = REPO_ROOT / "evals"
 CI_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 SPEC_PATH = REPO_ROOT / "docs" / "TECHNICAL_SPEC.md"
 
-DISCLAIMER_BANNER_TEXT = (
-    "Synthetic Demo Clinic — Fictional Data Only, Not Medical Advice."
-)
-A2UI_BASIC_CATALOG = (
-    "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
-)
+DISCLAIMER_BANNER_TEXT = "Synthetic Demo Clinic — Fictional Data Only, Not Medical Advice."
+A2UI_BASIC_CATALOG = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
 A2UI_CLINIC_CATALOG = "urn:brightsmile:a2ui:catalog:v1"
 A2UI_EXTENSION_URI = "https://a2ui.org/a2a-extension/a2ui/v1.0"
 
@@ -103,15 +100,9 @@ def pytest_configure(config: pytest.Config) -> None:
     """Register custom E2E tier markers."""
     config.addinivalue_line("markers", "e2e: End-to-end opaque-box test")
     config.addinivalue_line("markers", "tier1: Tier 1 feature coverage test")
-    config.addinivalue_line(
-        "markers", "tier2: Tier 2 boundary, negative, or adversarial test"
-    )
-    config.addinivalue_line(
-        "markers", "tier3: Tier 3 cross-feature pairwise integration test"
-    )
-    config.addinivalue_line(
-        "markers", "tier4: Tier 4 real-world multi-turn scenario test"
-    )
+    config.addinivalue_line("markers", "tier2: Tier 2 boundary, negative, or adversarial test")
+    config.addinivalue_line("markers", "tier3: Tier 3 cross-feature pairwise integration test")
+    config.addinivalue_line("markers", "tier4: Tier 4 real-world multi-turn scenario test")
 
 
 @dataclass(frozen=True)
@@ -140,9 +131,7 @@ def _instantiate_public(
     """Instantiate a public class using only parameters accepted by its signature."""
     sig = inspect.signature(cls)
     params = sig.parameters
-    accepts_var_kw = any(
-        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
-    )
+    accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
     kw_params = {
         name
         for name, p in params.items()
@@ -214,9 +203,7 @@ def invoke_tool(
     method = getattr(toolset, tool_name)
     sig = inspect.signature(method)
     params = sig.parameters
-    accepts_var_kw = any(
-        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
-    )
+    accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
     kw_params = {
         name
         for name, p in params.items()
@@ -352,7 +339,9 @@ def assert_no_raw_pii(payload: Any, pii_values: list[str] | tuple[str, ...]) -> 
         assert secret not in serialized, f"Raw PII leaked into surface: {secret!r}"
 
 
-def query_sqlite_rows(db_path: Path, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+def query_sqlite_rows(
+    db_path: Path, sql: str, params: tuple[Any, ...] = ()
+) -> list[dict[str, Any]]:
     """Execute a read-only SQLite query and return rows as dictionaries."""
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
@@ -385,9 +374,7 @@ def e2e_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> E2ERuntimeEnv:
     src_path = str(REPO_ROOT / "src")
     existing_py = sub_env.get("PYTHONPATH", "")
     if src_path not in existing_py.split(os.pathsep):
-        sub_env["PYTHONPATH"] = (
-            f"{src_path}{os.pathsep}{existing_py}" if existing_py else src_path
-        )
+        sub_env["PYTHONPATH"] = f"{src_path}{os.pathsep}{existing_py}" if existing_py else src_path
 
     return E2ERuntimeEnv(
         repo_root=REPO_ROOT,
@@ -415,9 +402,7 @@ def settings(e2e_env: E2ERuntimeEnv) -> Any:
 @pytest.fixture
 def seeded_data_dir(settings: Any, e2e_env: E2ERuntimeEnv) -> Path:
     """Seed all 4 SQLite databases deterministically (seed=42) in tmp_path."""
-    ClinicStorageBundle = _import_symbol(
-        "brightsmile.storage.database", "ClinicStorageBundle"
-    )
+    ClinicStorageBundle = _import_symbol("brightsmile.storage.database", "ClinicStorageBundle")
     ClinicSeeder = _import_symbol("brightsmile.storage", "ClinicSeeder")
     storage = ClinicStorageBundle(e2e_env.data_dir)
     try:
@@ -440,9 +425,7 @@ def auth_service(settings: Any) -> Any:
 @pytest.fixture
 def identity_registry(settings: Any) -> Any:
     """Return a public AgentIdentityRegistry instance."""
-    AgentIdentityRegistry = _import_symbol(
-        "brightsmile.security", "AgentIdentityRegistry"
-    )
+    AgentIdentityRegistry = _import_symbol("brightsmile.security", "AgentIdentityRegistry")
     secret = getattr(settings, "auth_secret", None) or getattr(
         settings, "brightsmile_auth_secret", os.environ["BRIGHTSMILE_AUTH_SECRET"]
     )
@@ -466,9 +449,7 @@ def pii_redactor(settings: Any) -> Any:
 @pytest.fixture
 def prompt_injection_guard(settings: Any) -> Any:
     """Return a public PromptInjectionGuard instance."""
-    PromptInjectionGuard = _import_symbol(
-        "brightsmile.security", "PromptInjectionGuard"
-    )
+    PromptInjectionGuard = _import_symbol("brightsmile.security", "PromptInjectionGuard")
     return _instantiate_public(PromptInjectionGuard, settings=settings)
 
 
@@ -531,13 +512,9 @@ class _SyncMemoryFacade:
 
 
 @pytest.fixture
-def calendar_toolset(
-    settings: Any, seeded_data_dir: Path, chaos_controller: Any
-) -> Iterator[Any]:
+def calendar_toolset(settings: Any, seeded_data_dir: Path, chaos_controller: Any) -> Iterator[Any]:
     """Return a seeded CalendarToolset."""
-    ClinicStorageBundle = _import_symbol(
-        "brightsmile.storage.database", "ClinicStorageBundle"
-    )
+    ClinicStorageBundle = _import_symbol("brightsmile.storage.database", "ClinicStorageBundle")
     CalendarToolset = _import_symbol("brightsmile.tools", "CalendarToolset")
     storage = ClinicStorageBundle(seeded_data_dir)
     try:
@@ -560,12 +537,8 @@ def clinical_toolset(
     auth_service: Any,
 ) -> Iterator[Any]:
     """Return a seeded ClinicalKBToolset."""
-    ClinicStorageBundle = _import_symbol(
-        "brightsmile.storage.database", "ClinicStorageBundle"
-    )
-    HandbookRAGService = _import_symbol(
-        "brightsmile.storage.handbook_rag", "HandbookRAGService"
-    )
+    ClinicStorageBundle = _import_symbol("brightsmile.storage.database", "ClinicStorageBundle")
+    HandbookRAGService = _import_symbol("brightsmile.storage.handbook_rag", "HandbookRAGService")
     ClinicalKBToolset = _import_symbol("brightsmile.tools", "ClinicalKBToolset")
     storage = ClinicStorageBundle(seeded_data_dir)
     rag = HandbookRAGService(HANDBOOK_DIR)
@@ -581,13 +554,9 @@ def clinical_toolset(
 
 
 @pytest.fixture
-def billing_toolset(
-    settings: Any, seeded_data_dir: Path, chaos_controller: Any
-) -> Iterator[Any]:
+def billing_toolset(settings: Any, seeded_data_dir: Path, chaos_controller: Any) -> Iterator[Any]:
     """Return a seeded BillingToolset."""
-    ClinicStorageBundle = _import_symbol(
-        "brightsmile.storage.database", "ClinicStorageBundle"
-    )
+    ClinicStorageBundle = _import_symbol("brightsmile.storage.database", "ClinicStorageBundle")
     BillingToolset = _import_symbol("brightsmile.tools", "BillingToolset")
     storage = ClinicStorageBundle(seeded_data_dir)
     try:
@@ -608,9 +577,7 @@ def messaging_toolset(
     allergy_safety_guard: Any,
 ) -> Iterator[Any]:
     """Return a seeded MessagingToolset."""
-    ClinicStorageBundle = _import_symbol(
-        "brightsmile.storage.database", "ClinicStorageBundle"
-    )
+    ClinicStorageBundle = _import_symbol("brightsmile.storage.database", "ClinicStorageBundle")
     MessagingToolset = _import_symbol("brightsmile.tools", "MessagingToolset")
     storage = ClinicStorageBundle(seeded_data_dir)
     try:
@@ -626,13 +593,9 @@ def messaging_toolset(
 
 
 @pytest.fixture
-def memory_manager(
-    settings: Any, pii_redactor: Any, e2e_env: E2ERuntimeEnv
-) -> Iterator[Any]:
+def memory_manager(settings: Any, pii_redactor: Any, e2e_env: E2ERuntimeEnv) -> Iterator[Any]:
     """Return a public BrightSmileMemoryManager backed by isolated SQLite."""
-    BrightSmileMemoryManager = _import_symbol(
-        "brightsmile.memory", "BrightSmileMemoryManager"
-    )
+    BrightSmileMemoryManager = _import_symbol("brightsmile.memory", "BrightSmileMemoryManager")
     mgr = BrightSmileMemoryManager.from_settings(settings, pii_redactor=pii_redactor)
     try:
         yield _SyncMemoryFacade(mgr)
@@ -680,9 +643,7 @@ def issue_patient_token(auth_service: Any) -> Callable[..., str]:
         ttl_seconds: int = 3600,
     ) -> str:
         effective_scopes = (
-            scopes
-            if scopes is not None
-            else ["patient:read", "appointment:write", "quote:read"]
+            scopes if scopes is not None else ["patient:read", "appointment:write", "quote:read"]
         )
         return auth_service.issue_user_token(
             sub=patient_id,

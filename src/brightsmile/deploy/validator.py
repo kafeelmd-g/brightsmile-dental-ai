@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import subprocess
-from typing import Any, Literal
+from pathlib import Path
+from typing import Any, ClassVar, Literal
 
 import jsonschema
-from pydantic import BaseModel, Field, ValidationError
 import yaml
+from pydantic import BaseModel, Field, ValidationError
 
 from brightsmile.hygiene import SyntheticHygieneScanner
 from brightsmile.models.a2a import A2A_A2UI_EXTENSION_URI, AgentCard
@@ -54,7 +54,7 @@ class GeminiEnterpriseValidator:
         "deploy.sh",
     )
 
-    EXPECTED_SPECIALIST_CARDS: dict[str, str] = {
+    EXPECTED_SPECIALIST_CARDS: ClassVar[dict[str, str]] = {
         "scheduling_agent": "scheduling-a2a",
         "clinical_planner_agent": "clinical-planner-a2a",
         "insurance_quote_agent": "insurance-quote-a2a",
@@ -78,9 +78,7 @@ class GeminiEnterpriseValidator:
         """Return the configured deployment directory path."""
         return self._deploy_dir
 
-    def _load_yaml(
-        self, rel_path: str, issues: list[ValidationIssue]
-    ) -> dict[str, Any] | None:
+    def _load_yaml(self, rel_path: str, issues: list[ValidationIssue]) -> dict[str, Any] | None:
         file_path = self._deploy_dir / rel_path
         if not file_path.is_file():
             return None
@@ -106,9 +104,7 @@ class GeminiEnterpriseValidator:
             return None
         return loaded
 
-    def _load_json(
-        self, rel_path: str, issues: list[ValidationIssue]
-    ) -> dict[str, Any] | None:
+    def _load_json(self, rel_path: str, issues: list[ValidationIssue]) -> dict[str, Any] | None:
         file_path = self._deploy_dir / rel_path
         if not file_path.is_file():
             return None
@@ -542,8 +538,8 @@ class GeminiEnterpriseValidator:
                 )
 
         for expected_agent_id, expected_card_name in self.EXPECTED_SPECIALIST_CARDS.items():
-            card = seen_agents.get(expected_agent_id)
-            if card is None:
+            expected_card = seen_agents.get(expected_agent_id)
+            if expected_card is None:
                 issues.append(
                     ValidationIssue(
                         file=rel_path,
@@ -551,14 +547,14 @@ class GeminiEnterpriseValidator:
                         message=f"Missing specialist '{expected_agent_id}' in a2a_endpoints.json.",
                     )
                 )
-            elif card.name != expected_card_name:
+            elif expected_card.name != expected_card_name:
                 issues.append(
                     ValidationIssue(
                         file=rel_path,
                         check="a2a_card_name",
                         message=(
                             f"Specialist '{expected_agent_id}' card name mismatch: "
-                            f"expected '{expected_card_name}', got '{card.name}'."
+                            f"expected '{expected_card_name}', got '{expected_card.name}'."
                         ),
                     )
                 )

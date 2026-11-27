@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date as date_cls, datetime, time, timedelta
+from datetime import date as date_cls
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from google.adk.tools import FunctionTool
@@ -54,6 +55,7 @@ class CalendarToolset(BaseDomainToolset):
         )
         if calendar_repo is None or billing_repo is None:
             from pathlib import Path
+
             from brightsmile.config import Settings
             from brightsmile.storage.database import ClinicStorageBundle
 
@@ -239,9 +241,7 @@ class CalendarToolset(BaseDomainToolset):
             if dentist_id
             else self._calendar.list_dentists(specialty=procedure.required_specialty)
         )
-        eligible_dentists = [
-            d for d in dentists if d.specialty == procedure.required_specialty
-        ]
+        eligible_dentists = [d for d in dentists if d.specialty == procedure.required_specialty]
         required_equip = set(procedure.required_equipment)
         eligible_chairs = [
             chair
@@ -331,9 +331,7 @@ class CalendarToolset(BaseDomainToolset):
                 f"Procedure code '{procedure_code}' not found.",
                 {"procedure_code": procedure_code},
             )
-        required_duration = self._required_duration_min(
-            patient_id, procedure.standard_duration_min
-        )
+        required_duration = self._required_duration_min(patient_id, procedure.standard_duration_min)
         if duration_min < required_duration:
             if required_duration > procedure.standard_duration_min:
                 msg = (

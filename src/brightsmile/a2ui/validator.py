@@ -140,9 +140,7 @@ class A2UIValidator:
 
             for comp in comps:
                 if comp.id in seen_ids:
-                    errors.append(
-                        f"Surface '{surface_id}' has duplicate component id '{comp.id}'."
-                    )
+                    errors.append(f"Surface '{surface_id}' has duplicate component id '{comp.id}'.")
                 seen_ids.add(comp.id)
 
                 entry = self._catalog.get(comp.component)
@@ -224,20 +222,13 @@ class A2UIValidator:
                     "quote pricing data (/quote/line_items or /quote/totals)."
                 )
             if line_items is not None and totals is not None:
-                self._validate_quote_consistency(
-                    surface_id, line_items, totals, mode, errors
-                )
-            if expected_quote is not None and (
-                line_items is not None or totals is not None
-            ):
-                self._validate_against_expected_quote(
-                    surface_id, data_map, expected_quote, errors
-                )
+                self._validate_quote_consistency(surface_id, line_items, totals, mode, errors)
+            if expected_quote is not None and (line_items is not None or totals is not None):
+                self._validate_against_expected_quote(surface_id, data_map, expected_quote, errors)
 
         if expected_quote is not None:
             has_any_quote_data = any(
-                "/quote/totals" in dm or "/quote/line_items" in dm
-                for dm in surface_data.values()
+                "/quote/totals" in dm or "/quote/line_items" in dm for dm in surface_data.values()
             )
             if not has_any_quote_data:
                 errors.append(
@@ -277,7 +268,16 @@ class A2UIValidator:
             ded = item.get("deductible_cents")
             ins = item.get("insurance_pays_cents")
             pat = item.get("patient_pays_cents")
-            if not all(isinstance(v, int) and not isinstance(v, bool) for v in (fee, ded, ins, pat)):
+            if not (
+                isinstance(fee, int)
+                and not isinstance(fee, bool)
+                and isinstance(ded, int)
+                and not isinstance(ded, bool)
+                and isinstance(ins, int)
+                and not isinstance(ins, bool)
+                and isinstance(pat, int)
+                and not isinstance(pat, bool)
+            ):
                 errors.append(
                     f"Surface '{surface_id}' quote line_items[{idx}] must use exact integer cents."
                 )
@@ -286,9 +286,7 @@ class A2UIValidator:
                 # Only explicit self_pay mode may apply up to 15% discount to patient_pays_cents.
                 max_discount = (fee * 15 + 50) // 100
                 valid_self_pay_discount = (
-                    mode == "self_pay"
-                    and ins == 0
-                    and 0 <= (fee - pat) <= max_discount
+                    mode == "self_pay" and ins == 0 and 0 <= (fee - pat) <= max_discount
                 )
                 if not valid_self_pay_discount:
                     errors.append(

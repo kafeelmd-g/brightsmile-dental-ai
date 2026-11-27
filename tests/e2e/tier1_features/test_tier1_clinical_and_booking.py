@@ -21,7 +21,6 @@ import pytest
 
 from ..conftest import (
     ALL_HANDBOOK_SECTIONS,
-    DISCLAIMER_BANNER_TEXT,
     as_dict,
     call_orchestrator,
     extract_surface_ids,
@@ -122,11 +121,7 @@ def test_f02_find_available_slots_returns_morning_bs110_for_doc_nair(
     )
     slots = result.get("slots", result) if isinstance(result, dict) else result
     assert isinstance(slots, list) and len(slots) >= 1
-    assert any(
-        (s.get("dentist_id") == "doc_nair")
-        for s in slots
-        if isinstance(s, dict)
-    )
+    assert any((s.get("dentist_id") == "doc_nair") for s in slots if isinstance(s, dict))
 
 
 def test_f02_bs310_routes_strictly_to_doc_okafor_and_chair_2(
@@ -325,7 +320,9 @@ def test_f03_quote_breakdown_matches_billing_db_to_exact_cent(
         (quote_id,),
     )
     assert len(rows) == 1
-    expected_oop = quote.get("patient_out_of_pocket_cents", quote.get("patient_responsibility_cents"))
+    expected_oop = quote.get(
+        "patient_out_of_pocket_cents", quote.get("patient_responsibility_cents")
+    )
     stored_oop = rows[0].get(
         "patient_out_of_pocket_cents",
         rows[0].get("patient_responsibility_cents", rows[0].get("patient_est_cents")),
@@ -356,8 +353,12 @@ def test_f03_save_quote_snapshot_persists_immutable_row(
             mode="self_pay",
         )
     )
-    s1 = as_dict(invoke_tool(billing_toolset, "save_quote_snapshot", patient_id="pat_maya", quote=q1))
-    s2 = as_dict(invoke_tool(billing_toolset, "save_quote_snapshot", patient_id="pat_maya", quote=q2))
+    s1 = as_dict(
+        invoke_tool(billing_toolset, "save_quote_snapshot", patient_id="pat_maya", quote=q1)
+    )
+    s2 = as_dict(
+        invoke_tool(billing_toolset, "save_quote_snapshot", patient_id="pat_maya", quote=q2)
+    )
     id1 = s1.get("quote_id") or s1.get("id")
     id2 = s2.get("quote_id") or s2.get("id")
     assert id1 and id2 and id1 != id2
@@ -406,7 +407,9 @@ def test_f04_calculate_quote_insurance_applies_deductible_and_tiers_for_maya(
     )
     total_fee = quote.get("total_fee_cents", quote.get("gross_total_cents"))
     assert total_fee == 12000 + 28000
-    assert isinstance(quote.get("patient_out_of_pocket_cents", quote.get("patient_responsibility_cents")), int)
+    assert isinstance(
+        quote.get("patient_out_of_pocket_cents", quote.get("patient_responsibility_cents")), int
+    )
     assert quote.get("insurance_covered_cents", quote.get("insurance_pays_cents", 0)) > 0
 
 
@@ -541,7 +544,10 @@ def test_f05_reschedule_appointment_moves_confirmed_booking(
             idempotency_key="idem_t1_f05_resched_move",
         )
     )
-    assert rescheduled.get("start_iso") == slots[1]["start_iso"] or rescheduled.get("status") == "confirmed"
+    assert (
+        rescheduled.get("start_iso") == slots[1]["start_iso"]
+        or rescheduled.get("status") == "confirmed"
+    )
     rows = query_sqlite_rows(
         seeded_data_dir / "calendar.db",
         "SELECT start_iso, status FROM appointments WHERE appointment_id = ?",
@@ -601,7 +607,9 @@ def test_f05_old_slot_becomes_available_after_reschedule(
             duration_min=45,
         )
     )
-    refreshed_slots = refreshed.get("slots", refreshed) if isinstance(refreshed, dict) else refreshed
+    refreshed_slots = (
+        refreshed.get("slots", refreshed) if isinstance(refreshed, dict) else refreshed
+    )
     assert any(s["start_iso"] == orig_start for s in refreshed_slots)
 
 
@@ -904,10 +912,7 @@ def test_f07_list_dentist_schedule_returns_doc_nair_appointments(
     assert isinstance(appts, list)
     assert len(appts) >= 1
     assert all(as_dict(a).get("dentist_id") == "doc_nair" for a in appts)
-    assert any(
-        (as_dict(a).get("appointment_id") or as_dict(a).get("id")) == appt_id
-        for a in appts
-    )
+    assert any((as_dict(a).get("appointment_id") or as_dict(a).get("id")) == appt_id for a in appts)
 
 
 def test_f07_morning_huddle_invokes_parallel_specialists(

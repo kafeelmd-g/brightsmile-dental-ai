@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import re
-from typing import Any, Literal
 import uuid
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
 
 from google.adk.events.event import Event
 from google.adk.memory.base_memory_service import BaseMemoryService, SearchMemoryResponse
@@ -129,7 +129,7 @@ class SQLiteMemoryService(BaseMemoryService):
         """Persist ADK Events with custom metadata into SQLite."""
         resolved_session_id = session_id or "unknown_session"
         base_meta = dict(custom_metadata or {})
-        now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now_iso = datetime.now(UTC).isoformat(timespec="seconds")
 
         with self._db.transaction() as conn:
             for event in events:
@@ -194,9 +194,7 @@ class SQLiteMemoryService(BaseMemoryService):
             meta_json = str(row["custom_metadata_json"])
             try:
                 parsed_meta = json.loads(meta_json)
-                meta_dict: dict[str, Any] = (
-                    parsed_meta if isinstance(parsed_meta, dict) else {}
-                )
+                meta_dict: dict[str, Any] = parsed_meta if isinstance(parsed_meta, dict) else {}
             except json.JSONDecodeError:
                 meta_dict = {}
             meta_dict.setdefault("session_id", str(row["session_id"]))
@@ -401,7 +399,7 @@ class BrightSmileMemoryManager:
         raw_meta["session_id"] = session_id
         scrubbed_meta = self._pii.redact_memory_record(raw_meta)
 
-        now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now_iso = datetime.now(UTC).isoformat(timespec="seconds")
         record_id = f"mem_{uuid.uuid4().hex[:12]}"
         event = Event(
             invocation_id=f"inv_{uuid.uuid4().hex[:8]}",
@@ -436,18 +434,14 @@ class BrightSmileMemoryManager:
         """Deep-clone an ADK Session, scrub all state & events for PII, and persist it."""
         scrubbed_session = session.model_copy(deep=True)
         if scrubbed_session.state:
-            scrubbed_session.state = self._pii.redact_memory_record(
-                dict(scrubbed_session.state)
-            )
+            scrubbed_session.state = self._pii.redact_memory_record(dict(scrubbed_session.state))
         for event in scrubbed_session.events:
             if event.content is not None and event.content.parts:
                 for part in event.content.parts:
                     if part.text is not None:
                         part.text = self._pii.redact_text(part.text)
             if event.custom_metadata:
-                event.custom_metadata = self._pii.redact_memory_record(
-                    dict(event.custom_metadata)
-                )
+                event.custom_metadata = self._pii.redact_memory_record(dict(event.custom_metadata))
 
         await self._service.add_session_to_memory(scrubbed_session)
         self._in_memory_count += len(scrubbed_session.events)
@@ -470,9 +464,7 @@ class BrightSmileMemoryManager:
         for idx, entry in enumerate(response.memories):
             entry_text = ""
             if entry.content is not None and entry.content.parts:
-                entry_text = "\n".join(
-                    part.text for part in entry.content.parts if part.text
-                )
+                entry_text = "\n".join(part.text for part in entry.content.parts if part.text)
             meta = dict(entry.custom_metadata or {})
             category = str(meta.get("category", ""))
             if not category:
@@ -565,9 +557,7 @@ class BrightSmileMemoryManager:
         session_id: str = "seed_profile",
     ) -> list[MemoryRecord]:
         """Synchronous convenience wrapper around seed_patient_profile."""
-        return run_coroutine_sync(
-            self.seed_patient_profile(chart, session_id=session_id)
-        )
+        return run_coroutine_sync(self.seed_patient_profile(chart, session_id=session_id))
 
     def status(self) -> dict[str, Any]:
         """Return operational status metadata for CLI and health checks."""

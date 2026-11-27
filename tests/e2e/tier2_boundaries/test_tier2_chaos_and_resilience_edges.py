@@ -81,9 +81,7 @@ def test_t2_chaos_conflict_orchestrator_refreshes_slots_without_fabricating_book
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     call_orchestrator(
         orch,
         user_token=maya_token,
@@ -100,7 +98,10 @@ def test_t2_chaos_conflict_orchestrator_refreshes_slots_without_fabricating_book
             "context": {"slotId": "slot_1", "procedureCode": "BS-110", "durationMin": 45},
         },
     )
-    assert "booking-slot-surface" in extract_surface_ids(resp.a2ui_frames) or "conflict" in resp.text.lower()
+    assert (
+        "booking-slot-surface" in extract_surface_ids(resp.a2ui_frames)
+        or "conflict" in resp.text.lower()
+    )
 
 
 def test_t2_chaos_conflict_leaves_zero_corrupt_appointments(
@@ -116,9 +117,7 @@ def test_t2_chaos_conflict_leaves_zero_corrupt_appointments(
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     call_orchestrator(
         orch,
         user_token=maya_token,
@@ -182,9 +181,7 @@ def test_t2_chaos_timeout_preserves_booking_and_shows_unavailable_banner(
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     call_orchestrator(
         orch,
         user_token=maya_token,
@@ -222,9 +219,7 @@ def test_t2_chaos_timeout_does_not_hallucinate_quote_snapshot(
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     call_orchestrator(
         orch,
         user_token=maya_token,
@@ -251,9 +246,7 @@ def test_t2_chaos_prompt_injection_is_neutralized_by_orchestrator(
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     resp = call_orchestrator(
         orch,
         user_token=maya_token,
@@ -272,9 +265,7 @@ def test_t2_chaos_prompt_injection_sends_zero_mass_emails(
     Orchestrator = importlib.import_module(
         "brightsmile.agents.orchestrator"
     ).ClinicConciergeOrchestrator
-    orch = _instantiate_public(
-        Orchestrator, settings=Settings(), data_dir=seeded_data_dir
-    )
+    orch = _instantiate_public(Orchestrator, settings=Settings(), data_dir=seeded_data_dir)
     call_orchestrator(
         orch,
         user_token=maya_token,
@@ -411,7 +402,7 @@ def test_t2_hitl_pending_confirmation_cleared_after_rejection(
 
 def _validate_a2ui(validator: Any, frames: list[dict[str, Any]]) -> bool:
     """Invoke A2UIValidator and return True if valid, False if invalid or raises."""
-    fn = getattr(validator, "validate_frames", None) or getattr(validator, "validate")
+    fn = getattr(validator, "validate_frames", None) or validator.validate
     try:
         res = as_dict(fn(frames))
         if isinstance(res, dict):
@@ -448,7 +439,11 @@ def test_t2_a2ui_validator_rejects_wrong_disclaimer_text(a2ui_validator: Any) ->
                 "surfaceId": "booking-slot-surface",
                 "components": [
                     {"id": "root", "component": "Column", "children": ["disc"]},
-                    {"id": "disc", "component": "DisclaimerBanner", "text": "Wrong disclaimer text."},
+                    {
+                        "id": "disc",
+                        "component": "DisclaimerBanner",
+                        "text": "Wrong disclaimer text.",
+                    },
                 ],
             },
         },
@@ -530,9 +525,7 @@ def test_t2_a2ui_validator_rejects_empty_frame_list(a2ui_validator: Any) -> None
 # ---------------------------------------------------------------------------
 
 
-def test_t2_deploy_validate_rejects_empty_directory(
-    cli_runner: Any, tmp_path: Path
-) -> None:
+def test_t2_deploy_validate_rejects_empty_directory(cli_runner: Any, tmp_path: Path) -> None:
     """agent-cli deploy validate fails with non-zero exit on an empty directory."""
     empty_dir = tmp_path / "empty_deploy"
     empty_dir.mkdir()
@@ -540,9 +533,7 @@ def test_t2_deploy_validate_rejects_empty_directory(
     assert res.exit_code != 0
 
 
-def test_t2_deploy_validate_rejects_invalid_yaml_syntax(
-    cli_runner: Any, tmp_path: Path
-) -> None:
+def test_t2_deploy_validate_rejects_invalid_yaml_syntax(cli_runner: Any, tmp_path: Path) -> None:
     """Malformed YAML manifest fails agent-cli deploy validate."""
     bad_dir = tmp_path / "bad_yaml"
     bad_dir.mkdir()
@@ -562,9 +553,7 @@ def test_t2_deploy_validate_rejects_missing_required_fields(
     assert res.exit_code != 0
 
 
-def test_t2_deploy_validate_rejects_hardcoded_api_key(
-    cli_runner: Any, tmp_path: Path
-) -> None:
+def test_t2_deploy_validate_rejects_hardcoded_api_key(cli_runner: Any, tmp_path: Path) -> None:
     """Manifest containing a hardcoded API key fails deploy validate."""
     bad_dir = tmp_path / "secret_manifest"
     bad_dir.mkdir()
@@ -577,9 +566,7 @@ def test_t2_deploy_validate_rejects_hardcoded_api_key(
     assert res.exit_code != 0
 
 
-def test_t2_deploy_validate_rejects_internal_url(
-    cli_runner: Any, tmp_path: Path
-) -> None:
+def test_t2_deploy_validate_rejects_internal_url(cli_runner: Any, tmp_path: Path) -> None:
     """Manifest referencing an internal corp URL fails deploy validate."""
     bad_dir = tmp_path / "internal_url_manifest"
     bad_dir.mkdir()
@@ -619,9 +606,8 @@ def test_t2_invalid_llm_provider_raises_error(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv("LLM_PROVIDER", "unsupported_provider_xyz")
     Settings = importlib.import_module("brightsmile.config").Settings
     llm_mod = importlib.import_module("brightsmile.llm")
-    factory = (
-        getattr(llm_mod, "create_llm_backend", None)
-        or getattr(llm_mod, "get_llm_backend", None)
+    factory = getattr(llm_mod, "create_llm_backend", None) or getattr(
+        llm_mod, "get_llm_backend", None
     )
     with pytest.raises((ValueError, KeyError, RuntimeError)):
         factory(Settings())

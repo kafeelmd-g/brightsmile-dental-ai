@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 import asyncio
+from abc import ABC, abstractmethod
 from collections.abc import Coroutine, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal, TypeVar
@@ -140,9 +140,7 @@ class LLMBackend(ABC):
 
         redacted_prompt = self._pii.redact_prompt(prompt)
         redacted_sys = (
-            self._pii.redact_prompt(system_instruction)
-            if system_instruction is not None
-            else None
+            self._pii.redact_prompt(system_instruction) if system_instruction is not None else None
         )
         was_redacted = (redacted_prompt != prompt) or (
             system_instruction is not None and redacted_sys != system_instruction
@@ -163,9 +161,7 @@ class LLMBackend(ABC):
             system_instruction=system_instruction,
             enforce_injection_guard=enforce_injection_guard,
         )
-        redacted_ctx = (
-            self._pii.redact_mapping(dict(context)) if context is not None else None
-        )
+        redacted_ctx = self._pii.redact_mapping(dict(context)) if context is not None else None
         self._recorded_prompts.append(redacted_prompt)
         result = await self._complete_async(
             redacted_prompt,

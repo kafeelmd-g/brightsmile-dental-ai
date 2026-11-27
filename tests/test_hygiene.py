@@ -79,9 +79,7 @@ def test_scanner_detects_real_phi_while_allowing_synthetic_fixtures(tmp_path: Pa
     # Allowed synthetic fixtures
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_sample.py").write_text(
-        'HOTLINE = "(555) 010-9111"\n'
-        'EMAIL = "maya.lin@example.org"\n'
-        'DUMMY_SSN = "123-45-6789"\n',
+        'HOTLINE = "(555) 010-9111"\nEMAIL = "maya.lin@example.org"\nDUMMY_SSN = "123-45-6789"\n',
         encoding="utf-8",
     )
     (tmp_path / "deploy.yaml").write_text(
