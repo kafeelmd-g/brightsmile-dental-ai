@@ -103,7 +103,7 @@ class AgentCLIController:
     ) -> tuple[int, dict[str, Any]]:
         """Execute a single multi-agent turn via ``ClinicConciergeOrchestrator``."""
         settings = self._build_settings(provider=provider)
-        if settings.llm_provider == "gemini" and not settings.gemini_api_key:
+        if settings.llm_provider == "gemini" and not settings.resolved_gemini_api_key:
             error_payload: dict[str, Any] = {
                 "status": "error",
                 "error": "GEMINI_API_KEY is required when LLM_PROVIDER=gemini.",
@@ -376,7 +376,18 @@ class AgentCLIController:
         return 0, payload
 
     def run_adk(self, args: list[str]) -> int:
-        """Pass arguments through to Google's ADK CLI (``adk``)."""
+        """Pass arguments through to Google's ADK CLI (``adk``) with ``.env`` loaded."""
+        from dotenv import load_dotenv
+
+        env_path = Path.cwd() / ".env"
+        if env_path.is_file():
+            load_dotenv(env_path, override=False)
+        env = dict(os.environ)
+        if env.get("GEMINI_API_KEY") and not env.get("GOOGLE_API_KEY"):
+            env["GOOGLE_API_KEY"] = env["GEMINI_API_KEY"]
+        elif env.get("GOOGLE_API_KEY") and not env.get("GEMINI_API_KEY"):
+            env["GEMINI_API_KEY"] = env["GOOGLE_API_KEY"]
+
         venv_adk = Path(sys.executable).parent / "adk"
         if venv_adk.is_file():
             cmd = [str(venv_adk), *args]
@@ -391,7 +402,7 @@ class AgentCLIController:
                     "import sys; from google.adk.cli import main; sys.exit(main())",
                     *args,
                 ]
-        result = self._subprocess_runner(cmd, check=False)
+        result = self._subprocess_runner(cmd, env=env, check=False)
         return int(result.returncode)
 
     def run_scan(

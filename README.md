@@ -18,28 +18,39 @@
 - **ADK Workflows, Memory & Observability**: `ParallelAgent`, `SequentialAgent`, `LoopAgent`, resumable HITL confirmation, event compaction, ADK `MemoryService` / Vertex AI Memory Bank adapter, and OpenTelemetry tracing (`logs/traces.jsonl`).
 - **Unified `agent-cli` & Gemini Enterprise Packaging**: Single CLI entrypoint for running flows, managing memory, executing tests and total trajectory evaluations (`E01`–`E22`), scanning synthetic hygiene, and validating/preparing Gemini Enterprise deployment manifests.
 
-## Quickstart (Make + uv, Keyless Mode)
+## Quickstart (Make + uv + `.env`)
 
 ```bash
-# 1. Install dependencies with uv
+# 1. Create your local .env from .env.example (gitignored) and install dependencies
+make env-init
 make install
 
 # 2. Run TDD unit, integration, adversarial & hygiene tests (keyless)
 make test
 
-# 3. Run opaque-box E2E tests (Tiers 1-4)
+# 3. Run opaque-box E2E tests (Tiers 1-4, keyless)
 make test-e2e
 
 # 4. Run total trajectory evaluations across E01-E22 (keyless)
 make eval
 
-# 5. Try local Patient Concierge and Dentist Copilot demos (keyless)
+# 5. Try local demos or launch the ADK Web Playground (reads all settings from .env)
 make demo-patient
 make demo-dentist
+make playground
 
 # 6. Validate Gemini Enterprise manifests offline & run synthetic hygiene scan
 make deploy-validate
 make scan
+```
+
+To switch from keyless `replay_stub` to live Gemini locally, edit `.env` (never committed):
+
+```dotenv
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-2.5-flash
+PORT=8501
 ```
 
 Or invoke `uv run agent-cli` directly:

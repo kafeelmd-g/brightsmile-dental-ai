@@ -27,9 +27,25 @@ class Settings(BaseSettings):
         default=None,
         alias="GEMINI_API_KEY",
     )
+    google_api_key: str | None = Field(
+        default=None,
+        alias="GOOGLE_API_KEY",
+    )
     gemini_model: str = Field(
         default="gemini-2.5-flash",
         alias="GEMINI_MODEL",
+    )
+    google_genai_use_vertexai: bool = Field(
+        default=False,
+        alias="GOOGLE_GENAI_USE_VERTEXAI",
+    )
+    google_cloud_project: str | None = Field(
+        default=None,
+        alias="GOOGLE_CLOUD_PROJECT",
+    )
+    google_cloud_location: str = Field(
+        default="us-central1",
+        alias="GOOGLE_CLOUD_LOCATION",
     )
     data_dir: Path = Field(
         default=Path("./data/runtime"),
@@ -88,8 +104,14 @@ class Settings(BaseSettings):
     def messaging_db_path(self) -> Path:
         return self.data_dir / "messaging.db"
 
+    @property
+    def resolved_gemini_api_key(self) -> str | None:
+        """Return GEMINI_API_KEY or fallback GOOGLE_API_KEY when configured."""
+        return self.gemini_api_key or self.google_api_key
+
     def require_gemini_key(self) -> str:
         """Return configured Gemini API key or raise ValueError if missing."""
-        if not self.gemini_api_key:
+        key = self.resolved_gemini_api_key
+        if not key:
             raise ValueError("GEMINI_API_KEY is required when LLM_PROVIDER=gemini")
-        return self.gemini_api_key
+        return key
